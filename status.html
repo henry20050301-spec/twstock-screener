@@ -42,6 +42,7 @@ const j=async p=>{try{const r=await fetch(p,{cache:"no-store"});if(!r.ok)throw 0
     <div class="kpi"><span>最後執行（本機時間）</span><b style="font-size:16px">${run}</b></div>
     <div class="kpi"><span>個股數量</span><b>${st.stocks.toLocaleString()}</b><small>上市 ${st.markets["上市"]}・上櫃 ${st.markets["上櫃"]}</small></div>
     <div class="kpi"><span>歷史資料天數</span><b>${hs.max}</b><small>≥60 天：${hs.ge60} 檔・≥130 天：${hs.ge130} 檔</small></div>
+    <div class="kpi"><span>長期歷史（含還原權息）</span>${st.long?`<b>${st.long.days} 天</b><small>${esc(st.long.first)}～${esc(st.long.asof)}・${st.long.adjusted} 檔有除權息調整</small>`:`<b class="warn2" style="font-size:16px">尚未建立</b><small>到 Actions 執行 weekly-fundamentals</small>`}</div>
     <div class="kpi"><span>法人資料最後日期</span><b style="font-size:17px">${esc(ilast)}</b><small>僅含上市股票</small></div>
     <div class="kpi"><span>事件標籤</span><b>${st.events}</b><small>處置、注意、除權息等</small></div>
     <div class="kpi"><span>本次警告</span><b class="${warnN?"bad":"ok"}">${warnN}</b><small>${warnN?"見下方紅字":"沒有警告"}</small></div>
