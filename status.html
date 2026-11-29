@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>資料狀態｜台股選股</title>
+<link rel="stylesheet" href="base.css">
+<style>.cov{display:grid;grid-template-columns:170px 1fr 120px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)}
+.cb{height:10px;background:var(--bd);border-radius:5px;overflow:hidden}.cb i{display:block;height:100%}
+.log{max-height:360px;overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font:12.5px/1.7 ui-monospace,Consolas,monospace}
+.log div.w{color:#f59e0b}.log div.e{color:var(--up)}
+@media(max-width:640px){.cov{grid-template-columns:110px 1fr 90px}}</style></head><body>
+<header class="top"><div class="in">
+  <div class="logo2"><i>▲</i><b>台股</b> 選股</div>
+  <nav><a href="index.html">選股篩選</a><a href="analysis.html">分析工具</a><a href="portfolio.html">持股試算</a><a href="track.html">訊號追蹤</a><a class="on" href="status.html">資料狀態</a></nav>
+  <div class="meta" id="meta"></div>
+</div></header>
+<section class="banner" style="padding:40px 16px 34px"><div class="in">
+  <h1>資料<span>狀態</span>一眼看懂</h1>
+  <p>哪些資料有抓到、哪些沒有、最近一次執行有沒有警告</p>
+</div></section>
+<div class="wrap" style="padding-top:22px" id="app"><div class="card mu">載入中…</div></div>
+<div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
+<script>
+const $=id=>document.getElementById(id),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const j=async p=>{try{const r=await fetch(p,{cache:"no-store"});if(!r.ok)throw 0;return await r.json()}catch(e){return null}};
+(async()=>{
+  const st=await j("data/status.json");
+  if(!st){$("app").innerHTML='<div class="card"><b>找不到 data/status.json</b><p class="mu">請更新 fetch_data.py 後，到 GitHub Actions 手動執行一次 daily-update。</p></div>';return}
+  const tp=await j("data/track.json");
+  const tw=new Date(Date.now()+8*3600e3),dd=new Date(st.updated+"T00:00:00Z"),lag=Math.floor((Date.UTC(tw.getUTCFullYear(),tw.getUTCMonth(),tw.getUTCDate())-dd.getTime())/864e5);
+  const lagCls=lag<=1?"ok":lag<=4?"warn2":"bad",lagTxt=lag<=1?"最新":lag<=4?`落後 ${lag} 天（假日或資料尚未公布時屬正常）`:`落後 ${lag} 天，請檢查排程是否失敗`;
+  const run=new Date(st.run_utc+"Z").toLocaleString("zh-TW",{hour12:false});
+  $("meta").textContent="資料日期 "+st.updated;
+  const repo=(()=>{const h=location.hostname.match(/^(.+)\.github\.io$/),p=location.pathname.split("/")[1];return h&&p?`https://github.com/${h[1]}/${p}/actions`:null})();
+  const hs=st.history,ilast=st.inst_last||"–";
+  const cov=st.coverage.map(c=>{const p=st.stocks?c.n/st.stocks*100:0,col=p>=80?"var(--dn)":p>=40?"#f59e0b":"var(--up)";
+    return `<div class="cov"><span>${esc(c.label)}</span><div class="cb"><i style="width:${p}%;background:${col}"></i></div><span style="text-align:right">${c.n.toLocaleString()} / ${st.stocks.toLocaleString()}（${p.toFixed(0)}%）</span></div>`}).join("");
+  const logs=st.log.map(l=>`<div class="${/警告|失敗|錯誤|找不到/.test(l)?"e":/略過|不可靠/.test(l)?"w":""}">${esc(l)}</div>`).join("");
+  const warnN=st.log.filter(l=>/警告|失敗|錯誤/.test(l)).length;
+  $("app").innerHTML=`
+  <div class="card"><div class="kpis">
+    <div class="kpi"><span>資料日期</span><b class="${lagCls}">${st.updated}</b><small>${lagTxt}</small></div>
+    <div class="kpi"><span>最後執行（本機時間）</span><b style="font-size:16px">${run}</b></div>
+    <div class="kpi"><span>個股數量</span><b>${st.stocks.toLocaleString()}</b><small>上市 ${st.markets["上市"]}・上櫃 ${st.markets["上櫃"]}</small></div>
+    <div class="kpi"><span>歷史資料天數</span><b>${hs.max}</b><small>≥60 天：${hs.ge60} 檔・≥130 天：${hs.ge130} 檔</small></div>
+    <div class="kpi"><span>法人資料最後日期</span><b style="font-size:17px">${esc(ilast)}</b><small>僅含上市股票</small></div>
+    <div class="kpi"><span>事件標籤</span><b>${st.events}</b><small>處置、注意、除權息等</small></div>
+    <div class="kpi"><span>本次警告</span><b class="${warnN?"bad":"ok"}">${warnN}</b><small>${warnN?"見下方紅字":"沒有警告"}</small></div>
+    ${tp?`<div class="kpi"><span>訊號追蹤快照</span><b>${tp.snapshots}</b><small>自 ${esc(tp.since||"–")} 開始</small></div>`:""}
+  </div>${repo?`<a class="btn" href="${repo}" target="_blank" rel="noopener">開啟 GitHub Actions ↗</a>`:""}</div>
+  <div class="card"><h3 style="margin-top:0">各欄位資料完整度</h3><div class="mu" style="margin-bottom:6px">比例偏低代表該資料來源沒抓到，或本來就只涵蓋部分股票（例如法人僅上市、連續配息僅上市）。</div>${cov}</div>
+  <div class="card"><h3 style="margin-top:0">最近一次執行紀錄</h3><div class="log">${logs||"（沒有紀錄）"}</div></div>`;
+})();
+</script></body></html>

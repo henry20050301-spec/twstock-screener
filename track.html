@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>訊號追蹤｜台股選股</title>
+<link rel="stylesheet" href="base.css">
+<style>.cell{line-height:1.5}.cell small{display:block;color:var(--mu);font-size:11.5px}
+.verdict{padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);line-height:1.75}
+.names a{display:inline-block;margin:2px 8px 2px 0;color:var(--tx);text-decoration:none;padding:2px 9px;border:1px solid var(--bd);border-radius:999px;font-size:12.5px}
+.names a:hover{border-color:var(--ac);color:var(--ac)}</style></head><body>
+<header class="top"><div class="in">
+  <div class="logo2"><i>▲</i><b>台股</b> 選股</div>
+  <nav><a href="index.html">選股篩選</a><a href="analysis.html">分析工具</a><a href="portfolio.html">持股試算</a><a class="on" href="track.html">訊號追蹤</a><a href="status.html">資料狀態</a></nav>
+  <div class="meta" id="meta"></div>
+</div></header>
+<section class="banner" style="padding:40px 16px 34px"><div class="in">
+  <h1>訊號<span>追蹤</span>與評分驗證</h1>
+  <p>每天記下符合條件的股票，等時間過去，看它們實際表現如何</p>
+</div></section>
+<div class="wrap" style="padding-top:22px" id="app"><div class="card mu">載入中…</div></div>
+<div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
+<script>
+const $=id=>document.getElementById(id),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pc=(x,d=1)=>x==null?"–":(x>0?"+":"")+x.toFixed(d)+"%",cls=x=>x>0?"up":x<0?"dn":"";
+(async()=>{
+  let T=null;try{const r=await fetch("data/track.json",{cache:"no-store"});if(!r.ok)throw 0;T=await r.json()}catch(e){}
+  if(!T){$("app").innerHTML=`<div class="card"><b>還沒有追蹤資料</b><p class="mu">請確認 repo 裡有 <code>track.js</code> 和 <code>judge.js</code>，並已更新 <code>daily.yml</code>，然後到 GitHub Actions 手動執行一次 daily-update。第一次執行只會記錄今天的名單，要再過幾個交易日才會有報酬數字。</p></div>`;return}
+  $("meta").textContent="追蹤至 "+T.updated;
+  const gs=Object.keys(T.groups),H=[5,10,20];
+  const ord=g=>g==="評分前 20 名"?0:g==="評分後 20 名"?1:2;gs.sort((a,b)=>ord(a)-ord(b)||a.localeCompare(b));
+  const mat=(g,h)=>T.groups[g]["h"+h];
+  const rows=gs.map(g=>`<tr><td>${esc(g)}</td>${H.map(h=>{const m=mat(g,h);return m?`<td class="cell"><b class="${cls(m.avg)}">${pc(m.avg)}</b><small>超額 <span class="${cls(m.excess)}">${pc(m.excess)}</span>・勝率 ${m.win.toFixed(0)}%</small><small>${m.snaps} 期・${m.n} 檔次</small></td>`:`<td class="mu">累積中…</td>`}).join("")}</tr>`).join("");
+  // 評分驗證
+  const top=T.groups["評分前 20 名"],bot=T.groups["評分後 20 名"];let ver="";
+  const enough=m=>m&&m.snaps>=10;
+  if(top&&bot){
+    const m1=enough(top.h10)&&enough(bot.h10),m2=top.h10&&bot.h10;
+    if(m1){const d=top.h10.avg-bot.h10.avg;ver=`<b>評分驗證（持有 10 日）：</b>評分前 20 名平均 <b class="${cls(top.h10.avg)}">${pc(top.h10.avg)}</b>，後 20 名平均 <b class="${cls(bot.h10.avg)}">${pc(bot.h10.avg)}</b>，差距 ${pc(d)}。`+
+      (d>1?"目前樣本中，評分高的族群確實比評分低的表現好，方向與設計一致。":d<-1?"目前樣本中，評分低的族群反而表現較好，代表這段期間評分沒有區分力，不建議依賴它。":"兩組差距不大，目前還看不出評分有明顯區分力。")+" 但這段期間只有 "+top.h10.snaps+" 期，行情型態改變時結果可能反轉。"}
+    else if(m2)ver=`<b>評分驗證：</b>目前只累積 ${top.h10.snaps} 期（持有 10 日），樣本太少，先不下結論。至少累積 10 期以上才有參考價值，越久越可靠。`;
+    else ver="<b>評分驗證：</b>還沒有任何一期滿足持有天數，請過幾個交易日後再回來看。";
+  }
+  const names=Object.entries(T.latest.groups).map(([g,l])=>`<details style="margin:6px 0"><summary><b>${esc(g)}</b>（${l.length} 檔）</summary><div class="names" style="margin-top:6px">${l.map(x=>`<a href="analysis.html#j=${x.c}">${x.c} ${esc(x.n)}</a>`).join("")||'<span class="mu">今天沒有符合的股票</span>'}</div></details>`).join("");
+  $("app").innerHTML=`
+  <div class="card"><div class="kpis">
+    <div class="kpi"><span>追蹤開始日</span><b style="font-size:17px">${esc(T.since)}</b></div>
+    <div class="kpi"><span>快照期數</span><b>${T.snapshots}</b><small>每個交易日記錄一期</small></div>
+    <div class="kpi"><span>追蹤群組</span><b>${gs.length}</b><small>評分前後 20 名＋你的規則</small></div></div>
+    <div class="verdict">${ver||"累積中…"}</div></div>
+  <div class="card"><h3 style="margin-top:0">各群組後續報酬</h3>
+    <div class="mu" style="margin-bottom:8px">每一格：該群組的名單在「記錄日收盤價」之後，持有 5／10／20 個交易日的平均報酬；超額＝扣掉同期全市場個股平均；勝率＝上漲的比例。</div>
+    <div class="tw"><table><tr><th>群組</th><th>5 個交易日</th><th>10 個交易日</th><th>20 個交易日</th></tr>${rows}</table></div></div>
+  <div class="card"><h3 style="margin-top:0">最新一期名單（${esc(T.latest.date)}）</h3>${names}</div>
+  <div class="card mu" style="line-height:1.8">
+    <b>怎麼看這頁：</b>這是「事後驗證」，不是回測，名單是當天記錄、之後才計算結果，所以沒有事後挑選的問題。<br>
+    <b>限制：</b>①期數少時（少於 20 期）結果很容易是巧合；②使用未還原權息的收盤價，除息會讓報酬略微低估；③沒有扣手續費與稅；④樣本期間只代表當時的行情；⑤評分前後 20 名只含成交量 1000 張以上的個股。<br>
+    <b>規則群組：</b>來自 repo 的 <code>alerts.json</code>，在選股頁按「🔔 複製通知規則」即可取得內容。
+  </div>`;
+})();
+</script></body></html>
