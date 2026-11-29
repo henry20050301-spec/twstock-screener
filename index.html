@@ -104,6 +104,8 @@ th:first-child,td:first-child{min-width:96px}th:nth-child(2),td:nth-child(2){lef
 .dcell{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
 .dcell span{font-size:11.5px;color:var(--mu)}.dcell b{font-size:15px}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tag.ev{background:rgba(255,90,104,.16);color:var(--ac)}.tag.ev.p{background:#ef4444;color:#fff}.tag.ev.n{background:#f59e0b;color:#1b1b1b}
+.tag.ind{background:var(--soft);color:var(--ac)}
 </style>
 </head>
 <body>
@@ -128,12 +130,14 @@ th:first-child,td:first-child{min-width:96px}th:nth-child(2),td:nth-child(2){lef
   </div>
   <div class="presets" id="presets"></div>
   <div class="presets" id="mine"></div>
-  <div class="tools"><button class="btn sm" id="wl">⭐ 只看自選（0）</button><button class="btn sm" id="bt">🧪 回測這組條件</button><button class="btn sm" id="sh">🔗 複製分享連結</button><button class="btn sm" id="ex">⬇ 匯出 CSV</button></div>
+  <div class="tools"><button class="btn sm" id="wl">⭐ 只看自選（0）</button><button class="btn sm" id="bt">🧪 回測這組條件</button><button class="btn sm" id="sh">🔗 複製分享連結</button><button class="btn sm" id="ex">⬇ 匯出 CSV</button><button class="btn sm" id="al">🔔 複製通知規則</button></div>
   <div class="tabs" id="tabs">
     <button class="tab on" data-g="tech" data-l="技術面">技術面</button>
     <button class="tab" data-g="ind" data-l="MACD・KD・布林">MACD・KD・布林</button>
     <button class="tab" data-g="fund" data-l="基本面">基本面</button>
     <button class="tab" data-g="chip" data-l="籌碼面">籌碼面</button>
+    <button class="tab" data-g="fin" data-l="財務深化">財務深化</button>
+    <button class="tab" data-g="evt" data-l="產業・事件">產業・事件</button>
     <button class="tab" data-g="oth" data-l="其他">其他</button>
   </div>
   <div class="grp on" data-g="tech">
@@ -169,6 +173,22 @@ th:first-child,td:first-child{min-width:96px}th:nth-child(2),td:nth-child(2){lef
     <label class="fld">外資近 5 日買超 ≥（張）<input type="number" id="f_f5" placeholder="如 1000"></label>
     <div class="meta" style="align-self:center">※ 法人資料目前僅含上市股票</div>
   </div>
+  <div class="grp" data-g="fin">
+    <label class="fld">ROE ≥（%，估算）<input type="number" id="f_roe" step="0.5" placeholder="如 15"></label>
+    <label class="fld">毛利率 ≥（%）<input type="number" id="f_gm" placeholder="如 30"></label>
+    <label class="fld">營業利益率 ≥（%）<input type="number" id="f_om" placeholder="如 10"></label>
+    <label class="fld">連續配息 ≥（年）<input type="number" id="f_dyrs" placeholder="如 5（上市，最多 7）"></label>
+    <label class="fld">連續 EPS 成長 ≥（年）<input type="number" id="f_epsg" placeholder="如 2（最多 3）"></label>
+    <div class="meta" style="align-self:center">※ ROE ＝ 股價淨值比 ÷ 本益比（估算）；配息與 EPS 成長每週更新</div>
+  </div>
+  <div class="grp" data-g="evt">
+    <label class="fld">產業別<select id="f_ind"><option value="">全部產業</option></select></label>
+    <label class="chk"><input type="checkbox" id="f_evx">近期除權息（30 天內）</label>
+    <label class="chk"><input type="checkbox" id="f_evc">有法說會（events.json）</label>
+    <label class="chk"><input type="checkbox" id="f_evn">只看注意股</label>
+    <label class="chk"><input type="checkbox" id="f_evp">只看處置股</label>
+    <label class="chk"><input type="checkbox" id="f_noev">排除注意／處置股</label>
+  </div>
   <div class="grp" data-g="oth">
     <label class="chk"><input type="checkbox" id="f_etf" checked>排除 ETF（代號 00 開頭）</label>
     <label class="fld">最低股價（元）<input type="number" id="f_p" placeholder="如 10"></label>
@@ -190,7 +210,7 @@ th:first-child,td:first-child{min-width:96px}th:nth-child(2),td:nth-child(2){lef
 <div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
 <script>
 const COLS=[["c","代號"],["n","名稱"],["close","收盤"],["pct","漲跌%"],["vol","成交量(張)"],["vr","量比"],
-["ma20","20MA"],["ma60","60MA"],["rsi","RSI"],["pe","本益比"],["dy","殖利率%"],["pb","淨值比"],["fb","外資(張)"],["fs","外資連買"],["ts","投信連買"],["rv","營收YoY%"],["eps","EPS"],["osc","MACD柱"],["k","K"],["bp","布林%B"],["spark","30日"]];
+["ma20","20MA"],["ma60","60MA"],["rsi","RSI"],["pe","本益比"],["dy","殖利率%"],["pb","淨值比"],["fb","外資(張)"],["fs","外資連買"],["ts","投信連買"],["rv","營收YoY%"],["eps","EPS"],["osc","MACD柱"],["k","K"],["bp","布林%B"],["roe","ROE%"],["gm","毛利率%"],["om","營益率%"],["spark","30日"]];
 let DATA=[],sk="vol",asc=false;
 const $=id=>document.getElementById(id), val=id=>{const v=$(id).value;return v===""?null:+v};
 
@@ -216,7 +236,7 @@ function spark(s){if(!s||s.length<2)return"";const mn=Math.min(...s),mx=Math.max
 function filt(){
   const q=$("f_q").value.trim().toLowerCase(),m=$("f_m").value;
   const vr=val("f_vr"),rmin=val("f_rmin"),rmax=val("f_rmax"),dy=val("f_dy"),pe=val("f_pe"),pb=val("f_pb"),p=val("f_p"),v=val("f_v");
-  const bwv=val("f_bw"),fs=val("f_fs"),ts=val("f_ts"),f5=val("f_f5"),rv=val("f_rv"),rm=val("f_rm"),ep=val("f_eps");
+  const roe=val("f_roe"),gm=val("f_gm"),om=val("f_om"),dyr=val("f_dyrs"),epg=val("f_epsg"),indv=$("f_ind").value,bwv=val("f_bw"),fs=val("f_fs"),ts=val("f_ts"),f5=val("f_f5"),rv=val("f_rv"),rm=val("f_rm"),ep=val("f_eps");
   return DATA.filter(s=>{
     if(m&&s.m!==m)return false;
     if($("f_etf").checked&&/^00/.test(s.c))return false;
@@ -240,6 +260,17 @@ function filt(){
     if(rv!=null&&!(s.rv!=null&&s.rv>=rv))return false;
     if(rm!=null&&!(s.rm!=null&&s.rm>=rm))return false;
     if(ep!=null&&!(s.eps!=null&&s.eps>=ep))return false;
+    if(indv&&s.ind!==indv)return false;
+    if(roe!=null&&!(s.roe!=null&&s.roe>=roe))return false;
+    if(gm!=null&&!(s.gm!=null&&s.gm>=gm))return false;
+    if(om!=null&&!(s.om!=null&&s.om>=om))return false;
+    if(dyr!=null&&!(s.dyrs!=null&&s.dyrs>=dyr))return false;
+    if(epg!=null&&!(s.epsg!=null&&s.epsg>=epg))return false;
+    if($("f_evx").checked&&!s.evx)return false;
+    if($("f_evc").checked&&!s.evc)return false;
+    if($("f_evn").checked&&!s.evn)return false;
+    if($("f_evp").checked&&!s.evp)return false;
+    if($("f_noev").checked&&(s.evn||s.evp))return false;
     if($("f_mx").checked&&!s.mx)return false;
     if($("f_mo").checked&&!(s.osc>0))return false;
     if($("f_mz").checked&&!s.mz)return false;
@@ -250,6 +281,7 @@ function filt(){
     if(bwv!=null&&!(s.bw!=null&&s.bw<=bwv))return false;
     return true});
 }
+const evB=s=>(s.ev||[]).map(t=>`<span class="tag ev ${/處置/.test(t)?"p":/注意/.test(t)?"n":"x"}">${esc(t)}</span>`).join("");
 const PS=10;let PG=1,DATE="",onlyWL=false;
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -263,17 +295,20 @@ function render(){
   $("cnt").innerHTML=`<span>符合條件 <b>${r.length.toLocaleString()}</b> 檔</span><span class="meta">每頁 ${PS} 檔・第 ${PG} / ${pages} 頁・點任一列看走勢圖</span>`;
   const f=(x,d=2)=>x==null?"–":x.toFixed(d);
   $("bd").innerHTML=r.length?r.slice((PG-1)*PS,PG*PS).map(s=>{const c=sgn(s.pct);
-    return `<tr data-c="${s.c}"><td class="code"><span class="star ${WL.has(s.c)?"on":""}" data-s="${s.c}" title="加入／移除自選">${WL.has(s.c)?"★":"☆"}</span>${s.c}</td><td>${s.n}<span class="tag">${s.m}</span></td><td class="${c}">${f(s.close)}</td>
+    return `<tr data-c="${s.c}"><td class="code"><span class="star ${WL.has(s.c)?"on":""}" data-s="${s.c}" title="加入／移除自選">${WL.has(s.c)?"★":"☆"}</span>${s.c}</td><td>${s.n}<span class="tag">${s.m}</span>${s.ind?`<span class="tag ind">${esc(s.ind)}</span>`:""}${evB(s)}</td><td class="${c}">${f(s.close)}</td>
     <td class="${c}">${s.pct>0?"+":""}${f(s.pct)}</td><td>${Math.round(s.vol/1000).toLocaleString()}</td>
     <td>${f(s.vr)}</td><td>${f(s.ma20)}</td><td>${f(s.ma60)}</td><td>${f(s.rsi,1)}</td>
-    <td>${f(s.pe,1)}</td><td>${f(s.dy)}</td><td>${f(s.pb)}</td><td class="${sgn(s.fb)}">${s.fb==null?"–":s.fb.toLocaleString()}</td><td>${s.fs==null?"–":s.fs}</td><td>${s.ts==null?"–":s.ts}</td><td class="${sgn(s.rv)}">${f(s.rv,1)}</td><td>${f(s.eps)}</td><td class="${sgn(s.osc)}">${f(s.osc)}</td><td>${f(s.k,0)}</td><td>${f(s.bp)}</td><td>${spark(s.spark)}</td></tr>`}).join("")
+    <td>${f(s.pe,1)}</td><td>${f(s.dy)}</td><td>${f(s.pb)}</td><td class="${sgn(s.fb)}">${s.fb==null?"–":s.fb.toLocaleString()}</td><td>${s.fs==null?"–":s.fs}</td><td>${s.ts==null?"–":s.ts}</td><td class="${sgn(s.rv)}">${f(s.rv,1)}</td><td>${f(s.eps)}</td><td class="${sgn(s.osc)}">${f(s.osc)}</td><td>${f(s.k,0)}</td><td>${f(s.bp)}</td><td>${f(s.roe,1)}</td><td>${f(s.gm,1)}</td><td>${f(s.om,1)}</td><td>${spark(s.spark)}</td></tr>`}).join("")
     :`<tr class="norow"><td colspan="${COLS.length}">沒有符合條件的股票，試著放寬條件，或按「重設條件」</td></tr>`;
   const pg=[];for(let p=1;p<=pages;p++){if(p===1||p===pages||Math.abs(p-PG)<=2)pg.push(p);else if(pg[pg.length-1]!=="…")pg.push("…")}
   $("pager").innerHTML=pages<=1?"":`<button class="pg" data-p="${PG-1}" ${PG<=1?"disabled":""}>‹ 上一頁</button>`
     +pg.map(p=>p==="…"?`<span class="meta">…</span>`:`<button class="pg ${p===PG?"on":""}" data-p="${p}">${p}</button>`).join("")
     +`<button class="pg" data-p="${PG+1}" ${PG>=pages?"disabled":""}>下一頁 ›</button>`;
 }
+function fillInd(){const v=$("f_ind").value,L=[...new Set(DATA.map(s=>s.ind).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"));
+  $("f_ind").innerHTML='<option value="">全部產業</option>'+L.map(x=>`<option>${esc(x)}</option>`).join("");$("f_ind").value=v}
 function init(){
+  fillInd();
   $("hd").innerHTML=COLS.map(([k,t])=>`<th data-k="${k}" class="${k===sk?"cur":""}">${t}${k===sk?(asc?" ▲":" ▼"):""}</th>`).join("");
   $("hd").querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(k==="spark")return;
     asc=(sk===k)?!asc:false;sk=k;PG=1;init()});
@@ -281,9 +316,9 @@ function init(){
 }
 function badges(){document.querySelectorAll(".tab").forEach(t=>{
   const g=document.querySelector(`.grp[data-g="${t.dataset.g}"]`);let n=0;
-  g.querySelectorAll("input").forEach(e=>{if(e.id==="f_etf")return;if(e.type==="checkbox"?e.checked:e.value!=="")n++});
+  g.querySelectorAll("input,select").forEach(e=>{if(e.id==="f_etf")return;if(e.type==="checkbox"?e.checked:e.value!=="")n++});
   t.innerHTML=t.dataset.l+(n?`<i>${n}</i>`:"")})}
-function clearF(){document.querySelectorAll("#flt input").forEach(e=>{if(e.type==="checkbox")e.checked=false;else e.value=""});$("f_m").value="";$("f_etf").checked=true}
+function clearF(){document.querySelectorAll("#flt input").forEach(e=>{if(e.type==="checkbox")e.checked=false;else e.value=""});$("f_m").value="";$("f_ind").value="";$("f_etf").checked=true}
 function applyF(o){clearF();for(const k in o){const e=$(k);if(!e)continue;if(e.type==="checkbox")e.checked=!!o[k];else e.value=o[k]}PG=1;render();badges()}
 const PRESETS=[["🚀 強勢多頭",{f_bull:1,f_ma60:1,f_v:1000}],["💰 高殖利率",{f_dy:5,f_pe:15,f_v:500}],["🏦 外資連買",{f_fs:3,f_v:1000}],
   ["📈 營收成長",{f_rv:20,f_eps:1}],["🔥 突破爆量",{f_brk:1,f_vr:2,f_v:1000}],["🩹 超賣反彈",{f_kl:1,f_rmax:35}]];
@@ -316,6 +351,9 @@ $("ex").onclick=()=>{const r=list(),cols=COLS.filter(c=>c[0]!=="spark");
   const q=v=>{v=v==null?"":String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const csv="\ufeff"+cols.map(c=>q(c[1])).join(",")+"\n"+r.map(s=>cols.map(([k])=>q(k==="vol"?Math.round(s.vol/1000):s[k])).join(",")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`選股結果_${DATE||"data"}.csv`;a.click()};
+$("al").onclick=async e=>{const rules=(SAVED.length?SAVED:[{n:"目前條件",f:getF()}]).map(x=>({name:x.n,f:x.f}));
+  const t=JSON.stringify({rules,only_when_hits:false},null,1);
+  try{await navigator.clipboard.writeText(t);flash(e.target,"✓ 已複製，貼到 alerts.json")}catch(x){prompt("複製後貼到 repo 的 alerts.json：",t)}};
 renderMine();updWL();
 let HIST=null,INST=null,CUR=null,CURC=null,RNG=66,SUB="vol",BOLL=false;
 async function getHist(){if(HIST)return HIST;try{const r=await fetch("data/history.json");if(!r.ok)throw 0;HIST=await r.json()}catch(e){HIST={}}return HIST}
@@ -377,7 +415,9 @@ async function detail(s){
   const f=(x,d=2)=>x==null?"–":x.toFixed(d),pc=x=>x==null?"–":(x>0?"+":"")+x.toFixed(1)+"%",n0=x=>x==null?"–":x.toLocaleString();
   const it=[["本益比",f(s.pe,1)],["殖利率",s.dy==null?"–":f(s.dy)+"%"],["股價淨值比",f(s.pb)],["最新EPS"+(s.eq?`（${s.eq}）`:""),f(s.eps)],
     ["月營收年增",pc(s.rv)],["月營收月增",pc(s.rm)],["RSI(14)",f(s.rsi,1)],["KD（K／D）",s.k==null?"–":`${f(s.k,0)} / ${f(s.d,0)}`],
-    ["MACD柱",f(s.osc)],["布林%B",f(s.bp)],["布林帶寬",s.bw==null?"–":f(s.bw,1)+"%"],["外資今日（張）",n0(s.fb)],["外資近5日（張）",n0(s.f5)],["外資／投信連買",s.fs==null?"–":`${s.fs} / ${s.ts} 天`]];
+    ["MACD柱",f(s.osc)],["布林%B",f(s.bp)],["布林帶寬",s.bw==null?"–":f(s.bw,1)+"%"],["外資今日（張）",n0(s.fb)],["外資近5日（張）",n0(s.f5)],["外資／投信連買",s.fs==null?"–":`${s.fs} / ${s.ts} 天`],
+    ["產業別",s.ind||"–"],["ROE（估算）",s.roe==null?"–":f(s.roe,1)+"%"],["毛利率",s.gm==null?"–":f(s.gm,1)+"%"],["營業利益率",s.om==null?"–":f(s.om,1)+"%"],
+    ["連續配息（年）",s.dyrs==null?"–":s.dyrs],["連續EPS成長（年）",s.epsg==null?"–":s.epsg],["事件標籤",(s.ev&&s.ev.length)?s.ev.join("、"):"無"]];
   $("dt").innerHTML=`<div class="dgrid">${it.map(([k,v])=>`<div class="dcell"><span>${k}</span><b>${v}</b></div>`).join("")}</div><div id="inst"></div>`;
   const inst=await getInst();if(CURC!==s.c)return;const h=(inst[s.c]||[]).slice(-20);
   if(h.length<2){$("inst").innerHTML='<div class="meta" style="margin-top:12px">三大法人買賣超：此股票沒有資料（法人資料目前僅含上市股票）</div>';return}
