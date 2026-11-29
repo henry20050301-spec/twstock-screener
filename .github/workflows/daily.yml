@@ -25,6 +25,9 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           MAIL_TO: ${{ secrets.MAIL_TO }}
         run: python alerts.py
+      - name: Signal tracking
+        continue-on-error: true     # 追蹤失敗不影響資料更新
+        run: node track.js
       - name: Commit data
         run: |
           git config user.name "github-actions"
