@@ -48,6 +48,12 @@ def iso(d):
 
 
 INST = D / "inst.json"
+TW = "https://openapi.twse.com.tw/v1"
+IND = {"01": "水泥工業", "02": "食品工業", "03": "塑膠工業", "04": "紡織纖維", "05": "電機機械", "06": "電器電纜", "08": "玻璃陶瓷",
+       "09": "造紙工業", "10": "鋼鐵工業", "11": "橡膠工業", "12": "汽車工業", "14": "建材營造", "15": "航運業", "16": "觀光餐旅",
+       "17": "金融保險", "18": "貿易百貨", "20": "其他", "21": "化學工業", "22": "生技醫療", "23": "油電燃氣", "24": "半導體業",
+       "25": "電腦及週邊設備業", "26": "光電業", "27": "通信網路業", "28": "電子零組件業", "29": "電子通路業", "30": "資訊服務業",
+       "31": "其他電子業", "35": "綠能環保", "36": "數位雲端", "37": "運動休閒", "38": "居家生活"}
 OPEN = "https://openapi.twse.com.tw/v1/opendata"
 TPEX_OPEN = "https://www.tpex.org.tw/openapi/v1"
 
@@ -68,8 +74,9 @@ def fetch_rev():
             for r in get(url):
                 c = str(fld(r, "公司代號") or "").strip()
                 if c:
+                    ind = str(fld(r, "產業別") or "").strip()
                     out[c] = dict(rv=num(fld(r, "去年同月增減")), rm=num(fld(r, "上月比較增減")),
-                                  rym=str(fld(r, "資料年月") or ""))
+                                  rym=str(fld(r, "資料年月") or ""), ind=IND.get(ind, ind))
         except Exception as e:
             print("警告：月營收抓取失敗：", url[-20:], e)
     print(f"月營收：{len(out)} 檔")
@@ -87,11 +94,85 @@ def fetch_eps():
                 c = str(fld(r, "公司代號") or "").strip()
                 e = num(fld(r, "基本每股盈餘"))
                 if c and e is not None:
-                    out[c] = dict(eps=e, eq=f"{fld(r, '年度')}Q{fld(r, '季別')}")
+                    rev_ = num(fld(r, "營業收入"))
+                    gp = num(fld(r, "營業毛利", "淨額"))
+                    if gp is None:
+                        gp = num(fld(r, "營業毛利"))
+                    op = num(fld(r, "營業利益"))
+                    pct = lambda a: round(a / rev_ * 100, 1) if a is not None and rev_ else None
+                    out[c] = dict(eps=e, eq=f"{fld(r, '年度')}Q{fld(r, '季別')}", gm=pct(gp), om=pct(op))
         except Exception as e:
             print("略過 EPS 來源：", url[-24:], type(e).__name__)
     print(f"EPS：{len(out)} 檔")
     return out
+
+
+def codes_from(url):
+    j = get(url, tries=2)
+    out = set()
+    if isinstance(j, dict) and "data" in j:
+        f = j.get("fields", [])
+        i = next((k for k, x in enumerate(f) if "代號" in x), 0)
+        out = {str(r[i]).strip() for r in j["data"]}
+    elif isinstance(j, list):
+        for r in j:
+            c = fld(r, "Code") or fld(r, "代號") or fld(r, "SecuritiesCompanyCode")
+            if c:
+                out.add(str(c).strip())
+    return {c for c in out if re.fullmatch(r"\d{4}", c)}
+
+
+def roc_dates(text):
+    res = []
+    for y, m, d in re.findall(r"(\d{2,4})[年/\-.](\d{1,2})[月/\-.](\d{1,2})", str(text)):
+        y = int(y)
+        try:
+            res.append(dt.date(y + 1911 if y < 200 else y, int(m), int(d)))
+        except ValueError:
+            pass
+    return res
+
+
+def fetch_events(today):
+    """事件標籤：處置股、注意股、近 30 天內除權息（官方），法說會等（events.json 手動維護）"""
+    ev = {}
+
+    def add(c, tag, flag):
+        e = ev.setdefault(c, {"ev": []})
+        e["ev"].append(tag)
+        e[flag] = True
+    for url, tag, flag in ((f"{TW}/announcement/punish", "處置", "evp"), (f"{TW}/announcement/notice", "注意", "evn"),
+                           (f"{TPEX_OPEN}/tpex_disposal_information", "處置", "evp"),
+                           (f"{TPEX_OPEN}/tpex_trading_warning_information", "注意", "evn")):
+        try:
+            for c in codes_from(url):
+                add(c, tag, flag)
+        except Exception as e:
+            print("略過事件來源：", url[-34:], type(e).__name__)
+    try:
+        j = get("https://www.twse.com.tw/rwd/zh/exRight/TWT48U?response=json")
+        f = j.get("fields", [])
+        ic = next((k for k, x in enumerate(f) if "代號" in x), 1)
+        dcols = [k for k, x in enumerate(f) if "日期" in x and "資料" not in x] or None
+        for r in j.get("data", []):
+            c = str(r[ic]).strip()
+            ds = [d for k, cell in enumerate(r) if dcols is None or k in dcols for d in roc_dates(cell)]
+            ds = [d for d in ds if today <= d <= today + dt.timedelta(days=30)]
+            if ds and re.fullmatch(r"\d{4}", c):
+                d0 = min(ds)
+                add(c, f"除權息{d0.month}/{d0.day}", "evx")
+    except Exception as e:
+        print("略過除權息預告：", type(e).__name__)
+    p = Path("events.json")
+    if p.exists():
+        try:
+            for c, tags in json.loads(p.read_text("utf-8")).items():
+                for t in tags:
+                    add(c, t, "evc")
+        except Exception as e:
+            print("events.json 格式錯誤：", e)
+    print(f"事件標籤：{len(ev)} 檔")
+    return ev
 
 
 def fetch_inst(ds):
@@ -292,9 +373,10 @@ def build(code, h, today, v, ex=None):
     prev = today["close"] - (today["chg"] or 0)
     pct = round((today["chg"] or 0) / prev * 100, 2) if prev else 0
     pe, dy, pb = v.get(code, (None, None, None))
+    roe = round(pb / pe * 100, 1) if pe and pe > 0 and pb else None  # ROE ≈ 淨值比 ÷ 本益比
     return dict(c=code, n=h["n"], m=h["m"], close=today["close"], pct=pct, vol=vo[-1],
                 pe=pe, dy=dy, pb=pb, ma5=ma(5), ma20=ma(20), ma60=ma(60), vr=vr,
-                rsi=rsi(cl), brk=bool(hi and cl[-1] > hi), spark=cl[-30:], **ind(cl), **(ex or {}))
+                rsi=rsi(cl), brk=bool(hi and cl[-1] > hi), spark=cl[-30:], roe=roe, **ind(cl), **(ex or {}))
 
 
 def main():
@@ -321,11 +403,16 @@ def main():
             print("警告：", fn.__name__, "失敗：", e)
             return {}
     rev, eps, inst = safe(fetch_rev), safe(fetch_eps), safe(update_inst, date)
+    events = safe(fetch_events, dt.date.fromisoformat(date))
+    FP = D / "fund.json"
+    fund = json.loads(FP.read_text("utf-8")) if FP.exists() else {}
 
     def extra(c):
         ex = {}
         ex.update(rev.get(c, {}))
         ex.update(eps.get(c, {}))
+        ex.update(events.get(c, {}))
+        ex.update({k: v for k, v in fund.get(c, {}).items() if k in ("dyrs", "epsg")})
         h = inst.get(c)
         if h:
             ex.update(fb=round(h[-1][1] / 1000), tb=round(h[-1][2] / 1000),
