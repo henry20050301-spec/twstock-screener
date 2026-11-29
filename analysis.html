@@ -86,6 +86,7 @@ section{display:none}section.on{display:block}
   <button data-t="bt">② 策略回測比較</button>
   <button data-t="sc">③ 報酬風險地圖</button>
   <button data-t="hm">④ 產業資金流向</button>
+  <button data-t="jg">⑤ 個股診斷</button>
 </div>
 
 <section id="cmp" class="on">
@@ -126,6 +127,14 @@ section{display:none}section.on{display:block}
     <div id="hmout"></div>
   </div>
 </section>
+<section id="jg">
+  <div class="card">
+    <div class="row"><input id="jcode" placeholder="輸入代號或名稱，如 2330" onkeydown="if(event.key==='Enter')runJ()"><button class="primary" onclick="runJ()">開始診斷</button>
+      <span class="mu">把這檔的各項資料和同業、全市場比較，並整理出觀察重點</span></div>
+    <div id="jout"></div>
+  </div>
+</section>
+<script src="judge.js"></script>
 <script>
 const $=id=>document.getElementById(id),COL=["#2563eb","#f59e0b","#16a34a","#dc2626","#9333ea","#0891b2"];
 let H={},S=[],SM={},sel=[];
@@ -145,6 +154,7 @@ async function init(){
   renderStl();
   cmp();
   if(BTH){show("bt");runBt()}
+  const jm=location.hash.match(/[#&]j=(\d{4,6})/);if(jm){show("jg");runJ(jm[1])}
 }
 $("tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;show(t)};
 function show(t){document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
@@ -172,7 +182,7 @@ function cmp(){
   const last=j=>N[j].filter(x=>x!=null).at(-1)-100, vol=j=>sd(rets[j])*Math.sqrt(252)*100;
   const f=(x,d=1)=>x==null?"–":(+x).toFixed(d);
   const rows=[["區間報酬",j=>sp(last(j))],["年化波動",j=>f(vol(j))+"%"],["最大回撤",j=>f(mdd(N[j]))+"%"],
-    ["報酬／波動",j=>f(last(j)/vol(j),2)],["收盤價",(j,s)=>f(s.close,2)],["RSI(14)",(j,s)=>f(s.rsi)],
+    ["報酬／波動",j=>f(last(j)/vol(j),2)],["綜合評分",(j,s)=>{const J=jd(s);return J?`<b>${J.score==null?"–":J.score}</b>`:"–"}],["綜合判斷",(j,s)=>{const J=jd(s);return J?`<span style="color:${J.tone[1]}">${J.tone[0]}</span>`:"–"}],["收盤價",(j,s)=>f(s.close,2)],["RSI(14)",(j,s)=>f(s.rsi)],
     ["本益比",(j,s)=>f(s.pe)],["殖利率%",(j,s)=>f(s.dy,2)],["月營收YoY",(j,s)=>sp(s.rv)],["最新EPS",(j,s)=>f(s.eps,2)],["外資連買(天)",(j,s)=>f(s.fs,0)]];
   const th=sel.map((c,j)=>`<th style="color:${COL[j]}">${c}<br>${H[c].n}</th>`).join("");
   const tb=rows.map(([k,fn])=>`<tr><td>${k}</td>${sel.map((c,j)=>`<td>${fn(j,SM[c]||{})}</td>`).join("")}</tr>`).join("");
@@ -255,6 +265,12 @@ function scat(){
   $("scout").innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" width="100%">${g}</svg><div class="mu">左上＝報酬高且波動低（較理想）；右下＝承擔高波動卻虧損。滑鼠移到點上可看名稱。</div>`;
 }
 function pick(c){if(!sel.includes(c)&&sel.length<6)sel.push(c);show("cmp");cmp()}
+/* ⑤ 個股診斷 */
+const jd=s=>{if(!s||s.close==null||!window.judge)return null;try{return judge(s,S)}catch(e){return null}};
+function runJ(c){const v=String(c||$("jcode").value).trim();if(!v)return;const s=SM[v]||S.find(x=>x.n===v);if(!s)return alert("找不到："+v);
+  $("jcode").value=s.c;
+  $("jout").innerHTML=`<h3 style="margin:14px 0 0">${esc(s.c)} ${esc(s.n)}　<span class="${cls(s.pct)}">${s.close.toFixed(2)}　${pc(s.pct,2)}</span></h3>`+renderJudge(s,S)
+   +`<div class="row"><button onclick="sel=[...new Set([...sel,'${s.c}'])].slice(0,6);show('cmp');cmp()">加入多股比較</button></div>`}
 /* ④ 產業資金流向 */
 function heat(){
   if(!S.length)return;const m=$("hmode").value,G={};
