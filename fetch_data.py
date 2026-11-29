@@ -6,6 +6,15 @@ import json, re, sys, datetime as dt
 from pathlib import Path
 import requests
 
+LOG = []
+_print = print
+
+
+def print(*a, **k):  # 同時記錄到狀態頁
+    LOG.append(" ".join(str(x) for x in a)[:300])
+    _print(*a, **k)
+
+
 D = Path("data"); D.mkdir(exist_ok=True)
 HIST, OUT = D / "history.json", D / "screener.json"
 KEEP = 130  # 保留最近 130 個交易日
@@ -379,6 +388,22 @@ def build(code, h, today, v, ex=None):
                 rsi=rsi(cl), brk=bool(hi and cl[-1] > hi), spark=cl[-30:], roe=roe, **ind(cl), **(ex or {}))
 
 
+def write_status(stocks, date, hist, inst):
+    keys = [("pe", "本益比"), ("dy", "殖利率"), ("pb", "股價淨值比"), ("ind", "產業別"), ("roe", "ROE（估算）"), ("gm", "毛利率"),
+            ("om", "營業利益率"), ("eps", "最新 EPS"), ("rv", "月營收年增"), ("osc", "MACD"), ("ma60", "60 日均線（歷史足夠）"),
+            ("fb", "三大法人（僅上市）"), ("dyrs", "連續配息年數"), ("epsg", "連續 EPS 成長年數")]
+    n = len(stocks)
+    days = [len(h["d"]) for h in hist.values() if h["d"]]
+    ilast = max((h[-1][0] for h in inst.values() if h), default="") if isinstance(inst, dict) else ""
+    st = dict(updated=date, run_utc=dt.datetime.utcnow().isoformat(timespec="seconds"), stocks=n,
+              markets={m: sum(1 for s in stocks if s["m"] == m) for m in ("上市", "上櫃")},
+              coverage=[dict(k=k, label=lb, n=sum(1 for s in stocks if s.get(k) is not None)) for k, lb in keys],
+              events=sum(1 for s in stocks if s.get("ev")), history=dict(ge20=sum(d >= 20 for d in days), ge60=sum(d >= 60 for d in days),
+                                                                         ge130=sum(d >= 130 for d in days), max=max(days or [0])),
+              inst_last=ilast, log=LOG[-80:])
+    (D / "status.json").write_text(json.dumps(st, ensure_ascii=False, separators=(",", ":")), "utf-8")
+
+
 def main():
     rows, val = fetch_today()
     if not rows:
@@ -434,6 +459,7 @@ def main():
     OUT.write_text(json.dumps({"updated": date, "stocks": stocks},
                               ensure_ascii=False, separators=(",", ":")), "utf-8")
     print(f"完成：{date}，共 {len(stocks)} 檔")
+    write_status(stocks, date, hist, inst)
 
 
 if __name__ == "__main__":
