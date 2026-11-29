@@ -1,7 +1,8 @@
 name: daily-update
 on:
   schedule:
-    - cron: "30 7 * * 1-5"   # UTC 07:30 = 台北 15:30（收盤後）
+    - cron: "30 10 * * 1-5"   # 台北 18:30（收盤後，官方資料通常已更新）
+    - cron: "30 13 * * 1-5"   # 台北 21:30（補抓；同一資料日期通知只會發一次）
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,6 +16,15 @@ jobs:
           python-version: "3.12"
       - run: pip install requests yfinance pandas
       - run: python fetch_data.py   # 找不到 history.json 時會自動回補歷史
+      - name: Alerts and daily report
+        continue-on-error: true     # 通知失敗不影響資料更新
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+        run: python alerts.py
       - name: Commit data
         run: |
           git config user.name "github-actions"
