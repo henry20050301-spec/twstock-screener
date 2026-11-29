@@ -6,6 +6,7 @@ const fs = require("fs");
 global.window = {};
 global.document = { createElement: () => ({}), head: { appendChild() {} } };
 eval(fs.readFileSync("judge.js", "utf8"));
+eval(fs.readFileSync("adj.js", "utf8"));
 const judge = window.judge;
 
 const rd = (p, d) => { try { return JSON.parse(fs.readFileSync(p, "utf8")) } catch (e) { return d } };
@@ -39,8 +40,11 @@ function match(f, s) {
   return true;
 }
 
-const scr = rd("data/screener.json", null), hist = rd("data/history.json", null);
-if (!scr || !hist) { console.log("缺少 screener.json 或 history.json，略過"); process.exit(0) }
+const scr = rd("data/screener.json", null), recent = rd("data/history.json", null);
+if (!scr || !recent) { console.log("缺少 screener.json 或 history.json，略過"); process.exit(0) }
+const M = window.mergeHistory(rd("data/hist_long.json", null), recent), hist = M.H;
+window.applyAdj(hist, M.ADJ, true);   // 使用還原權息價計算後續報酬
+console.log(`歷史資料：${M.hasLong ? "長期（含還原權息，" + Object.keys(M.ADJ).length + " 檔有調整）" : "僅近期（無還原）"}`);
 const date = scr.updated, ALL = scr.stocks;
 let cfg = rd("alerts.json", {}); if (Array.isArray(cfg)) cfg = { rules: cfg };
 const signals = rd("data/signals.json", []);
@@ -66,7 +70,7 @@ const mkt = {};
 for (const sn of signals) for (const h of HS) {
   let sum = 0, n = 0;
   for (const c in hist) { if (c.startsWith("00")) continue; const r = fwd(c, sn.date, h); if (r != null) { sum += r; n++ } }
-  mkt[sn.date + "|" + h] = n >= 300 ? sum / n : null;
+  mkt[sn.date + "|" + h] = n >= Math.min(300, Math.floor(Object.keys(hist).length * 0.5)) ? sum / n : null;
 }
 for (const g of names) {
   out[g] = {};
