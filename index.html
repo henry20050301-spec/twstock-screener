@@ -209,6 +209,7 @@ th:first-child,td:first-child{min-width:96px}th:nth-child(2),td:nth-child(2){lef
   <div id="sb"></div><div id="ch"></div><div class="sub" id="lg"><span style="color:#f59e0b">━ 5日線</span>　<span style="color:#2563eb">━ 20日線</span>　<span style="color:#9333ea">━ 60日線</span>　下方柱狀為成交量</div>
   <div id="tip"></div><div id="dt"></div></div></div>
 <div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
+<script src="adj.js"></script>
 <script src="judge.js"></script>
 <script>
 const COLS=[["c","代號"],["n","名稱"],["close","收盤"],["pct","漲跌%"],["vol","成交量(張)"],["vr","量比"],
@@ -357,9 +358,11 @@ $("al").onclick=async e=>{const rules=(SAVED.length?SAVED:[{n:"目前條件",f:g
   const t=JSON.stringify({rules,only_when_hits:false},null,1);
   try{await navigator.clipboard.writeText(t);flash(e.target,"✓ 已複製，貼到 alerts.json")}catch(x){prompt("複製後貼到 repo 的 alerts.json：",t)}};
 renderMine();updWL();
-let HIST=null,INST=null,CUR=null,CURC=null,RNG=66,SUB="vol",BOLL=false;
+let HIST=null,INST=null,CUR=null,CURC=null,RNG=66,SUB="vol",BOLL=false,ADJ={},LONG=false,ADJON=LS.get("adjon",false);
 async function getHist(){if(HIST)return HIST;try{const r=await fetch("data/history.json");if(!r.ok)throw 0;HIST=await r.json()}catch(e){HIST={}}return HIST}
 async function getInst(){if(INST)return INST;try{const r=await fetch("data/inst.json");if(!r.ok)throw 0;INST=await r.json()}catch(e){INST={}}return INST}
+async function getLong(){if(LONG)return;await getHist();let lg=null;try{const r=await fetch("data/hist_long.json");if(r.ok)lg=await r.json()}catch(e){}
+  if(lg){const m=mergeHistory(lg,HIST);HIST=m.H;ADJ=m.ADJ}LONG=true;applyAdj(HIST,ADJ,ADJON)}
 const ema=(a,n)=>{const k=2/(n+1);let e=null;return a.map(v=>e=e==null?v:v*k+e*(1-k))};
 const kdArr=cl=>{let k=50,d=50;const K=[],D=[];for(let i=0;i<cl.length;i++){if(i>=8){const w=cl.slice(i-8,i+1),lo=Math.min(...w),hi=Math.max(...w),r=hi===lo?50:(cl[i]-lo)/(hi-lo)*100;k=k*2/3+r/3;d=d*2/3+k/3}K.push(k);D.push(d)}return[K,D]};
 const boll=cl=>{const U=[],L=[];cl.forEach((_,i)=>{if(i<19){U.push(null);L.push(null);return}const w=cl.slice(i-19,i+1),m=w.reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/20);U.push(m+2*sd);L.push(m-2*sd)});return[U,L]};
@@ -372,14 +375,14 @@ async function openChart(code){
   $("mp").innerHTML=`<span class="${sgn(s.pct)}">${s.close.toFixed(2)}　${s.pct>0?"+":""}${s.pct.toFixed(2)}%</span>`;
   $("mcmp").href="analysis.html#c="+code;starBtn();
   $("ch").innerHTML='<div class="sub">載入中…</div>';$("dt").innerHTML="";$("md").classList.add("on");
-  const h=await getHist();if(CURC!==code)return;
-  let d=h[code]&&h[code].d;if(!d||d.length<2)d=(s.spark||[]).map((v,i)=>["第"+(i+1)+"天",v,0]);
+  await getHist();if(ADJON&&!LONG)await getLong();if(CURC!==code)return;
+  let d=HIST[code]&&HIST[code].d;if(!d||d.length<2)d=(s.spark||[]).map((v,i)=>["第"+(i+1)+"天",v,0]);
   CUR=d;draw();detail(s);
 }
 function draw(){
   const full=CUR,N=Math.min(RNG,full.length),off=full.length-N,cl=full.map(x=>x[1]),sl=a=>a.slice(off);
-  $("rg").innerHTML=[[22,"1個月"],[66,"3個月"],[130,"全部"]].map(([n,t])=>`<button data-n="${n}" class="btn sm ${n===RNG?"primary":""}">${t}</button>`).join("");
-  $("sb").innerHTML='<span class="meta">副圖：</span>'+[["vol","成交量"],["macd","MACD"],["kd","KD"]].map(([k,t])=>`<button data-s="${k}" class="btn sm ${k===SUB?"primary":""}">${t}</button>`).join("")+`<button data-b="1" class="btn sm ${BOLL?"primary":""}">布林通道</button>`;
+  $("rg").innerHTML=[[22,"1個月"],[66,"3個月"],[130,"6個月"],[260,"1年"],[520,"2年"]].map(([n,t])=>`<button data-n="${n}" class="btn sm ${n===RNG?"primary":""}">${t}</button>`).join("");
+  $("sb").innerHTML='<span class="meta">副圖：</span>'+[["vol","成交量"],["macd","MACD"],["kd","KD"]].map(([k,t])=>`<button data-s="${k}" class="btn sm ${k===SUB?"primary":""}">${t}</button>`).join("")+`<button data-b="1" class="btn sm ${BOLL?"primary":""}">布林通道</button><button data-a="1" class="btn sm ${ADJON?"primary":""}" title="把除權息造成的價格缺口還原（需要每週長期歷史）">還原權息</button>`;
   const M=[[5,"#f59e0b"],[20,"#60a5fa"],[60,"#c084fc"]].map(([n,col])=>[n,col,sl(ma(cl,n))]);
   const E12=ema(cl,12),E26=ema(cl,26),DIF=E12.map((v,i)=>v-E26[i]),SIG=ema(DIF,9);
   const dd=sl(DIF),ss=sl(SIG),oo=dd.map((v,i)=>v-ss[i]),[K0,D0]=kdArr(cl),kk=sl(K0),dk=sl(D0),[BU,BL]=boll(cl),bu=sl(BU),bl=sl(BL);
@@ -430,8 +433,9 @@ async function detail(s){
   $("inst").innerHTML=`<div class="meta" style="margin:14px 0 4px">三大法人買賣超（近 ${h.length} 個交易日，張）</div><svg viewBox="0 0 ${W} 140" width="100%">${row(1,0,"外資")}${row(2,70,"投信")}</svg>`;
 }
 const closeM=()=>$("md").classList.remove("on");
-$("rg").onclick=e=>{const n=e.target.dataset.n;if(n){RNG=+n;draw()}};
-$("sb").onclick=e=>{const t=e.target;if(t.dataset.s){SUB=t.dataset.s;draw()}else if(t.dataset.b){BOLL=!BOLL;draw()}};
+$("rg").onclick=async e=>{const n=e.target.dataset.n;if(!n)return;RNG=+n;if(RNG>130&&!LONG){await getLong();if(CURC&&HIST[CURC])CUR=HIST[CURC].d}draw()};
+$("sb").onclick=async e=>{const t=e.target;if(t.dataset.s){SUB=t.dataset.s;draw()}else if(t.dataset.b){BOLL=!BOLL;draw()}
+  else if(t.dataset.a){ADJON=!ADJON;LS.set("adjon",ADJON);await getLong();applyAdj(HIST,ADJ,ADJON);if(CURC&&HIST[CURC])CUR=HIST[CURC].d;draw()}};
 $("bd").onclick=e=>{const st=e.target.closest(".star");if(st){toggleWL(st.dataset.s);render();return}const tr=e.target.closest("tr");if(tr&&tr.dataset.c)openChart(tr.dataset.c)};
 $("mx").onclick=closeM;$("md").onclick=e=>{if(e.target.id==="md")closeM()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeM()});
