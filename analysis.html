@@ -66,6 +66,9 @@ section{display:none}section.on{display:block}
 .btn.ghost:hover{border-color:var(--ac);color:var(--ac)}
 .foot{margin-top:40px;padding:20px 16px;background:#1f2330;border-top:1px solid var(--bd);text-align:center;color:var(--mu);font-size:12px}
 @media (max-width:640px){.top .in{grid-template-columns:auto 1fr;height:auto;padding:10px 12px}.top .meta{display:none}.top nav{justify-content:flex-end;gap:16px}.banner{padding:44px 14px 40px}}
+.tiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tile{min-height:88px;border-radius:12px;padding:10px 12px;color:#fff;text-decoration:none;display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--bd);transition:.15s}
+.tile:hover{transform:translateY(-2px);border-color:var(--ac)}.tile b{font-size:15px}.tile span{font-size:12.5px;opacity:.95}
 </style></head><body>
 <header class="top"><div class="in">
   <div class="logo2"><i>▲</i><b>台股</b> 選股</div>
@@ -82,6 +85,7 @@ section{display:none}section.on{display:block}
   <button data-t="cmp" class="on">① 多股比較</button>
   <button data-t="bt">② 策略回測比較</button>
   <button data-t="sc">③ 報酬風險地圖</button>
+  <button data-t="hm">④ 產業資金流向</button>
 </div>
 
 <section id="cmp" class="on">
@@ -115,6 +119,13 @@ section{display:none}section.on{display:block}
 </section>
 
 <div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
+<section id="hm">
+  <div class="card">
+    <div class="row"><label>顏色依據 <select id="hmode" onchange="heat()"><option value="pct">平均漲跌幅</option><option value="fb">外資買賣超（張，上市）</option><option value="vr">平均量比（相對放量）</option></select></label>
+      <span class="mu">方塊大小＝成交值；紅＝強／買超，綠＝弱／賣超；點方塊回選股頁篩該產業</span></div>
+    <div id="hmout"></div>
+  </div>
+</section>
 <script>
 const $=id=>document.getElementById(id),COL=["#2563eb","#f59e0b","#16a34a","#dc2626","#9333ea","#0891b2"];
 let H={},S=[],SM={},sel=[];
@@ -137,7 +148,7 @@ async function init(){
 }
 $("tabs").onclick=e=>{const t=e.target.dataset.t;if(!t)return;show(t)};
 function show(t){document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
-  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===t));if(t==="sc")scat()}
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===t));if(t==="sc")scat();if(t==="hm")heat()}
 
 /* ① 多股比較 */
 function addCode(){const v=$("code").value.trim();$("code").value="";if(!v)return;
@@ -182,7 +193,7 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const FM={f_ma20:["站上20日線",x=>x.c>x.m20],f_ma60:["站上60日線",x=>x.c>x.m60],f_bull:["均線多頭",x=>x.m5>x.m20&&x.m20>x.m60],f_brk:["突破20日新高",x=>x.c>x.hi],
   f_mx:["MACD黃金交叉",x=>x.mx],f_mo:["MACD柱>0",x=>x.osc>0],f_mz:["DIF>0",x=>x.dif>0],f_kx:["KD黃金交叉",x=>x.kx],f_kl:["K<20",x=>x.k<20],f_bu:["突破布林上軌",x=>x.pb>1],f_bl:["跌破布林下軌",x=>x.pb<0]};
 const NM={f_vr:["量比≥",(x,v)=>x.vr>=v],f_rmin:["RSI≥",(x,v)=>x.rsi>=v],f_rmax:["RSI≤",(x,v)=>x.rsi<=v],f_bw:["帶寬≤",(x,v)=>x.bw!=null&&x.bw<=v],f_p:["股價≥",(x,v)=>x.c>=v],f_v:["成交量(張)≥",(x,v)=>x.vol>=v]};
-const NOHIST={f_dy:"殖利率",f_pe:"本益比",f_pb:"淨值比",f_rv:"營收年增",f_rm:"營收月增",f_eps:"EPS",f_fs:"外資連買",f_ts:"投信連買",f_f5:"外資5日買超"};
+const NOHIST={f_dy:"殖利率",f_roe:"ROE",f_gm:"毛利率",f_om:"營益率",f_dyrs:"連續配息",f_epsg:"連續EPS成長",f_ind:"產業別",f_evx:"除權息標籤",f_evc:"法說會標籤",f_evn:"注意股",f_evp:"處置股",f_noev:"排除注意處置股",f_pe:"本益比",f_pb:"淨值比",f_rv:"營收年增",f_rm:"營收月增",f_eps:"EPS",f_fs:"外資連買",f_ts:"投信連買",f_f5:"外資5日買超"};
 function condFn(o){const ps=[],lab=[],skip=[];
   for(const k in o){if(FM[k]&&o[k]){ps.push(FM[k][1]);lab.push(FM[k][0])}
     else if(NM[k]&&o[k]!==""){const v=+o[k];ps.push(x=>NM[k][1](x,v));lab.push(NM[k][0]+v)}
@@ -195,7 +206,7 @@ function regCustom(){CUSTOM={};
   for(const k in CUSTOM)STR[k]=CUSTOM[k].fn}
 function renderStl(){regCustom();
   $("stl").innerHTML=Object.keys(STR).map(k=>`<label><input type="checkbox" class="st" value="${esc(k)}" ${(DEF.includes(k)||k==="🧪 目前選股條件")?"checked":""}>${esc(k)}</label>`).join("");
-  $("btnote").innerHTML=Object.entries(CUSTOM).map(([k,c])=>`<div><b>${esc(k)}</b>：${esc(c.lab)}${c.skip.length?`　<span style="color:var(--ac)">（${c.skip.join("、")}沒有歷史資料，回測時已忽略）</span>`:""}</div>`).join("")||'<div>想回測自己的條件？到選股頁設好條件後按「🧪 回測這組條件」，或先「💾 儲存目前條件」，這裡就會出現。</div>'}
+  $("btnote").innerHTML=Object.entries(CUSTOM).map(([k,c])=>`<div><b>${esc(k)}</b>：${esc(c.lab)}${c.skip.length?`　<span style="color:var(--ac)">（${c.skip.join("、")}無歷史資料或屬即時標籤，回測時已忽略）</span>`:""}</div>`).join("")||'<div>想回測自己的條件？到選股頁設好條件後按「🧪 回測這組條件」，或先「💾 儲存目前條件」，這裡就會出現。</div>'}
 function loadWL(){sel=LSget("wl",[]).filter(c=>H[c]).slice(0,6);if(!sel.length)alert("自選股是空的，或這些股票沒有歷史資料。");cmp()}
 const DEF=["站上20日線","MACD黃金交叉","KD黃金交叉","布林突破上軌"];
 const ema=(a,n)=>{const k=2/(n+1);let e=null;return a.map(v=>e=e==null?v:v*k+e*(1-k))};
@@ -244,5 +255,22 @@ function scat(){
   $("scout").innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" width="100%">${g}</svg><div class="mu">左上＝報酬高且波動低（較理想）；右下＝承擔高波動卻虧損。滑鼠移到點上可看名稱。</div>`;
 }
 function pick(c){if(!sel.includes(c)&&sel.length<6)sel.push(c);show("cmp");cmp()}
+/* ④ 產業資金流向 */
+function heat(){
+  if(!S.length)return;const m=$("hmode").value,G={};
+  S.forEach(s=>{if(/^00/.test(s.c))return;const k=s.ind||"未分類",g=G[k]||(G[k]={n:k,c:0,up:0,pct:0,tv:0,fb:0,vr:0,nv:0});
+    g.c++;g.pct+=s.pct||0;if(s.pct>0)g.up++;g.tv+=s.close*s.vol;if(s.fb!=null)g.fb+=s.fb;if(s.vr!=null){g.vr+=s.vr;g.nv++}});
+  const A=Object.values(G).map(g=>({...g,avg:g.pct/g.c,vrA:g.nv?g.vr/g.nv:null,tv:g.tv/1e8})).sort((x,y)=>y.tv-x.tv);
+  if(A.length<2||(A.length===1&&A[0].n==="未分類")){$("hmout").innerHTML='<div class="mu" style="margin-top:10px">尚無產業別資料，請先在 GitHub Actions 重新執行 daily-update。</div>';return}
+  const val=g=>m==="pct"?g.avg:m==="fb"?g.fb:(g.vrA==null?0:g.vrA-1);
+  const mx=Math.max(...A.map(g=>Math.abs(val(g))),1e-9),tmax=Math.max(...A.map(g=>g.tv),1);
+  const col=v=>{const o=(Math.min(Math.abs(v)/mx,1)*.7+.14).toFixed(2);return v>=0?`rgba(255,107,107,${o})`:`rgba(52,211,153,${o})`};
+  const txt=g=>m==="pct"?pc(g.avg,2):m==="fb"?(g.fb>0?"+":"")+g.fb.toLocaleString()+" 張":"量比 "+(g.vrA==null?"–":g.vrA.toFixed(2));
+  const tiles=A.map(g=>{const href=g.n==="未分類"?"#":"index.html#f="+encodeURIComponent(JSON.stringify({f_ind:g.n}));
+    return `<a class="tile" href="${href}" style="flex:1 1 ${Math.round(110+Math.sqrt(g.tv/tmax)*210)}px;background:${col(val(g))}"><b>${esc(g.n)}</b><span>${txt(g)}</span><span>${g.c} 檔・成交值 ${g.tv.toFixed(0)} 億</span></a>`}).join("");
+  const rows=A.map(g=>`<tr><td>${esc(g.n)}</td><td>${g.c}</td><td>${sp(g.avg)}</td><td>${(g.up/g.c*100).toFixed(0)}%</td><td>${g.tv.toFixed(0)}</td><td class="${cls(g.fb)}">${g.fb.toLocaleString()}</td><td>${g.vrA==null?"–":g.vrA.toFixed(2)}</td></tr>`).join("");
+  $("hmout").innerHTML=`<div class="tiles">${tiles}</div><h4>產業明細（依成交值排序）</h4><div class="tw"><table><tr><th>產業</th><th>檔數</th><th>平均漲跌</th><th>上漲比例</th><th>成交值(億)</th><th>外資買賣超(張)</th><th>平均量比</th></tr>${rows}</table></div>
+   <p class="mu">成交值＝收盤價×成交股數（估算，未含上櫃以外的細節差異）；已排除 ETF；外資買賣超僅含上市股票。</p>`;
+}
 init();
 </script></div></body></html>
