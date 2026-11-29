@@ -401,6 +401,12 @@ def write_status(stocks, date, hist, inst):
               events=sum(1 for s in stocks if s.get("ev")), history=dict(ge20=sum(d >= 20 for d in days), ge60=sum(d >= 60 for d in days),
                                                                          ge130=sum(d >= 130 for d in days), max=max(days or [0])),
               inst_last=ilast, log=LOG[-80:])
+    lm = D / "hist_long_meta.json"
+    if lm.exists():
+        try:
+            st["long"] = json.loads(lm.read_text("utf-8"))
+        except ValueError:
+            pass
     (D / "status.json").write_text(json.dumps(st, ensure_ascii=False, separators=(",", ":")), "utf-8")
 
 
