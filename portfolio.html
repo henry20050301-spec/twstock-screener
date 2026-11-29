@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>持股試算｜台股選股</title>
+<link rel="stylesheet" href="base.css">
+<style>.fr{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:10px 0}
+.fr label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mu)}.fr input{min-width:120px}
+.bars{margin:6px 0}.bars div{display:grid;grid-template-columns:130px 1fr 60px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.bars i{display:block;height:10px;border-radius:5px;background:var(--ac)}
+.alertli{margin:6px 0;line-height:1.7}.x{cursor:pointer;color:var(--mu)}.x:hover{color:var(--up)}
+.sg button{padding:4px 10px;font-size:12.5px}</style></head><body>
+<header class="top"><div class="in">
+  <div class="logo2"><i>▲</i><b>台股</b> 選股</div>
+  <nav><a href="index.html">選股篩選</a><a href="analysis.html">分析工具</a><a class="on" href="portfolio.html">持股試算</a><a href="track.html">訊號追蹤</a><a href="status.html">資料狀態</a></nav>
+  <div class="meta" id="meta"></div>
+</div></header>
+<section class="banner" style="padding:40px 16px 34px"><div class="in">
+  <h1>我的<span>持股</span>與風險</h1>
+  <p>損益、集中度、持股相關性，以及「這筆單最多該買幾張」的試算</p>
+</div></section>
+<div class="wrap" style="padding-top:22px">
+  <div class="card">
+    <h3 style="margin-top:0">我的持股 <span class="mu">（只存在這個瀏覽器，不會上傳）</span></h3>
+    <div class="fr">
+      <label>代號或名稱<input id="pc" placeholder="如 2330" onkeydown="if(event.key==='Enter')addH()"></label>
+      <label>張數（0.5＝500 股）<input id="pq" type="number" step="0.001" placeholder="如 3"></label>
+      <label>成本均價<input id="pp" type="number" step="0.01" placeholder="如 580.5"></label>
+      <button class="primary" onclick="addH()">新增／更新</button>
+    </div>
+    <div id="pout"></div>
+  </div>
+  <div class="card"><h3 style="margin-top:0">風險概覽</h3><div id="rk" class="mu">尚未輸入持股。</div></div>
+  <div class="card">
+    <h3 style="margin-top:0">停損與部位大小試算</h3>
+    <div class="mu">先決定「這筆單最多願意賠多少」，再反推可以買多少。以做多為例，費用以手續費 0.1425%（買賣各一次）與證交稅 0.3% 估算，未計券商折讓。</div>
+    <div class="fr">
+      <label>本金（元）<input id="cap" type="number" value="1000000" oninput="calc()"></label>
+      <label>單筆最大虧損（%）<input id="rp" type="number" step="0.1" value="2" oninput="calc()"></label>
+      <label>參考個股（選填）<input id="cc" placeholder="代號" onchange="stockRef()"></label>
+      <label>進場價<input id="ent" type="number" step="0.01" oninput="calc()"></label>
+      <label>停損價<input id="stp" type="number" step="0.01" oninput="calc()"></label>
+      <label>目標價（選填）<input id="tgt" type="number" step="0.01" oninput="calc()"></label>
+    </div>
+    <div class="sg row" id="sg"></div>
+    <div id="cout"></div>
+  </div>
+  <div class="mu" style="line-height:1.8">⚠ 這裡的數字是依你輸入的資料計算的試算，不是投資建議。停損不保證成交在你設定的價位（跳空、處置股、流動性不足時可能差很多）。</div>
+</div>
+<div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
+<script src="judge.js"></script>
+<script>
+const $=id=>document.getElementById(id),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const n0=x=>Math.round(x).toLocaleString(),pc=(x,d=1)=>(x>0?"+":"")+x.toFixed(d)+"%",cls=x=>x>0?"up":x<0?"dn":"";
+let S=[],SM={},H=null,PF=LS.get("pf",[]);
+const find=v=>SM[v]||S.find(x=>x.n===v);
+async function init(){
+  try{const r=await fetch("data/screener.json");if(!r.ok)throw 0;const j=await r.json();S=j.stocks;$("meta").textContent="資料日期 "+j.updated}
+  catch(e){$("pout").innerHTML='<div class="mu">讀不到 data/screener.json，請先在 GitHub Actions 執行 daily-update。</div>';return}
+  S.forEach(s=>SM[s.c]=s);render();
+}
+function addH(){const s=find($("pc").value.trim());if(!s)return alert("找不到這檔股票");
+  const q=Math.round(+$("pq").value*1000),p=+$("pp").value;if(!(q>0&&p>0))return alert("請輸入張數與成本均價");
+  const i=PF.findIndex(x=>x.c===s.c);if(i>=0)PF[i]={c:s.c,q,p};else PF.push({c:s.c,q,p});
+  LS.set("pf",PF);$("pc").value=$("pq").value=$("pp").value="";render()}
+function delH(c){PF=PF.filter(x=>x.c!==c);LS.set("pf",PF);render()}
+function rows(){return PF.map(h=>{const s=SM[h.c];if(!s)return null;const mv=s.close*h.q,cost=h.p*h.q,pl=mv-cost;
+  return{...h,s,mv,cost,pl,pct:pl/cost*100,J:window.judge?judge(s,S):null}}).filter(Boolean)}
+function render(){
+  const R=rows();
+  if(!R.length){$("pout").innerHTML='<div class="mu">還沒有持股，請在上方新增。</div>';$("rk").innerHTML="尚未輸入持股。";return}
+  const mv=R.reduce((a,r)=>a+r.mv,0),cost=R.reduce((a,r)=>a+r.cost,0),pl=mv-cost;
+  const fee=R.reduce((a,r)=>a+r.mv*(0.001425+(/^00/.test(r.c)?0.001:0.003)),0);
+  const body=R.sort((a,b)=>b.mv-a.mv).map(r=>`<tr><td>${r.c} ${esc(r.s.n)}</td><td>${(r.q/1000).toLocaleString()}</td><td>${r.p.toFixed(2)}</td><td class="${cls(r.s.pct)}">${r.s.close.toFixed(2)}</td><td>${n0(r.mv)}</td>
+    <td class="${cls(r.pl)}">${n0(r.pl)}</td><td class="${cls(r.pl)}">${pc(r.pct)}</td><td>${(r.mv/mv*100).toFixed(1)}%</td><td>${r.J&&r.J.score!=null?`<span style="color:${r.J.tone[1]}">${r.J.score}（${r.J.tone[0]}）</span>`:"–"}</td>
+    <td><a class="x" onclick="delH('${r.c}')" title="刪除">✕</a></td></tr>`).join("");
+  $("pout").innerHTML=`<div class="kpis">
+    <div class="kpi"><span>總成本</span><b>${n0(cost)}</b></div><div class="kpi"><span>目前市值</span><b>${n0(mv)}</b></div>
+    <div class="kpi"><span>未實現損益</span><b class="${cls(pl)}">${n0(pl)}</b><small class="${cls(pl)}">${pc(pl/cost*100)}</small></div>
+    <div class="kpi"><span>扣除賣出成本後</span><b class="${cls(pl-fee)}">${n0(pl-fee)}</b><small>若全部賣出，稅費約 ${n0(fee)}</small></div></div>
+    <div class="tw"><table><tr><th>股票</th><th>張數</th><th>成本</th><th>現價</th><th>市值</th><th>損益</th><th>損益%</th><th>占比</th><th>綜合評分</th><th></th></tr>${body}</table></div>`;
+  risk(R,mv);
+}
+async function risk(R,mv){
+  const w=[];
+  R.forEach(r=>{const p=r.mv/mv*100;if(p>30&&R.length>1)w.push(`${r.c} ${esc(r.s.n)} 占總市值 ${p.toFixed(0)}%，單一持股集中度偏高。`);
+    if(r.J&&r.J.score!=null&&r.J.score<44)w.push(`${r.c} ${esc(r.s.n)} 綜合評分偏弱（${r.J.score}），建議點進個股診斷看原因。`);
+    if(r.s.evp)w.push(`${r.c} ${esc(r.s.n)} 是處置股，流動性與波動風險高。`);else if(r.s.evn)w.push(`${r.c} ${esc(r.s.n)} 是注意股，近期交易異常。`);
+    if(r.pct<=-10)w.push(`${r.c} ${esc(r.s.n)} 帳面虧損已達 ${r.pct.toFixed(1)}%，可回頭檢視當初的停損計畫。`)});
+  const ind={};R.forEach(r=>{const k=r.s.ind||"未分類";ind[k]=(ind[k]||0)+r.mv});
+  const I=Object.entries(ind).sort((a,b)=>b[1]-a[1]);
+  if(I[0]&&I[0][1]/mv>.5&&I.length>0&&R.length>1)w.push(`「${esc(I[0][0])}」占總市值 ${(I[0][1]/mv*100).toFixed(0)}%，產業集中度偏高，同產業的股票容易同漲同跌。`);
+  $("rk").innerHTML=`<h4 style="margin:0 0 6px">產業分布</h4><div class="bars">${I.map(([k,v])=>`<div><span>${esc(k)}</span><span><i style="width:${(v/mv*100).toFixed(1)}%"></i></span><span>${(v/mv*100).toFixed(0)}%</span></div>`).join("")}</div>
+    <h4 style="margin:14px 0 6px">風險提醒</h4><div id="rkw">${w.length?w.map(x=>`<div class="alertli">• ${x}</div>`).join(""):'<div class="mu">目前沒有觸發集中度或評分方面的提醒。</div>'}</div><div id="rkc"></div>`;
+  if(R.length<2)return;
+  if(!H){try{const r=await fetch("data/history.json");H=r.ok?await r.json():{}}catch(e){H={}}}
+  const rt=c=>{const d=H[c]&&H[c].d;if(!d||d.length<30)return null;const m=new Map();for(let i=Math.max(1,d.length-60);i<d.length;i++)m.set(d[i][0],d[i][1]/d[i-1][1]-1);return m};
+  const cr=(a,b)=>{const x=[],y=[];a.forEach((v,k)=>{if(b.has(k)){x.push(v);y.push(b.get(k))}});const n=x.length;if(n<20)return null;
+    const ma=x.reduce((p,q)=>p+q,0)/n,mb=y.reduce((p,q)=>p+q,0)/n;let sab=0,sa=0,sb=0;for(let i=0;i<n;i++){sab+=(x[i]-ma)*(y[i]-mb);sa+=(x[i]-ma)**2;sb+=(y[i]-mb)**2}return sab/Math.sqrt(sa*sb)};
+  const M=R.map(r=>[r,rt(r.c)]).filter(x=>x[1]),pairs=[];
+  for(let i=0;i<M.length;i++)for(let j=i+1;j<M.length;j++){const c=cr(M[i][1],M[j][1]);if(c!=null&&c>=.8)pairs.push(`${M[i][0].c} ${esc(M[i][0].s.n)} 與 ${M[j][0].c} ${esc(M[j][0].s.n)}（相關係數 ${c.toFixed(2)}）`)}
+  $("rkc").innerHTML=pairs.length?`<h4 style="margin:14px 0 6px">走勢高度同步的持股（近 60 日）</h4>${pairs.map(x=>`<div class="alertli">• ${x}：兩檔常同時漲跌，分散效果有限。</div>`).join("")}`:(M.length>=2?'<div class="mu" style="margin-top:10px">近 60 日沒有相關係數 0.8 以上的持股配對。</div>':"");
+}
+/* 停損與部位試算 */
+function stockRef(){const s=find($("cc").value.trim());if(!s){$("sg").innerHTML="";return}
+  $("cc").value=s.c;$("ent").value=s.close;const sug=[];
+  if(s.ma20)sug.push(["20 日線",s.ma20]);if(s.ma60)sug.push(["60 日線",s.ma60]);
+  if(s.bw&&s.ma20)sug.push(["布林下軌",s.ma20-s.bw*s.ma20/200]);sug.push(["進場價 −7%",s.close*.93]);
+  $("sg").innerHTML='<span class="mu">快速帶入停損價：</span>'+sug.map(([n,v])=>`<button onclick="$('stp').value=${v.toFixed(2)};calc()">${n} ${v.toFixed(2)}</button>`).join("");calc()}
+function calc(){
+  const cap=+$("cap").value,rp=+$("rp").value/100,e=+$("ent").value,sp=+$("stp").value,t=+$("tgt").value;
+  if(!(cap>0&&rp>0&&e>0&&sp>0)){$("cout").innerHTML='<div class="mu">請填寫本金、最大虧損、進場價與停損價。</div>';return}
+  if(sp>=e){$("cout").innerHTML='<div class="bad">做多的停損價必須低於進場價。</div>';return}
+  const risk=cap*rp,per=(e-sp)+e*.001425+sp*(.001425+.003),dist=(e-sp)/e*100;
+  let sh=Math.floor(risk/per);const mx=Math.floor(cap/(e*1.001425)),capped=sh>mx;sh=Math.min(sh,mx);
+  const lots=Math.floor(sh/1000),odd=sh%1000,pos=sh*e,rr=t>e?(t-e)/(e-sp):null,w=[];
+  if(dist<2)w.push("停損距離不到 2%，很容易被正常波動洗出場，可考慮放寬停損或降低進場頻率。");
+  if(dist>15)w.push("停損距離超過 15%，換算後部位會很小，代表這個進場點的風險報酬不划算。");
+  if(capped)w.push("依風險算出的股數超過本金能買的數量，已限制為本金上限。");
+  if(pos/cap>.3)w.push(`這筆部位占本金 ${(pos/cap*100).toFixed(0)}%，集中度偏高。`);
+  if(rr!=null&&rr<1.5)w.push(`報酬風險比僅 ${rr.toFixed(2)}，目標空間不到停損空間的 1.5 倍。`);
+  $("cout").innerHTML=`<div class="kpis">
+    <div class="kpi"><span>可承受的最大虧損</span><b>${n0(risk)}</b><small>本金 ${(rp*100).toFixed(1)}%</small></div>
+    <div class="kpi"><span>每股風險（含費用）</span><b>${per.toFixed(2)}</b><small>停損距離 ${dist.toFixed(1)}%</small></div>
+    <div class="kpi"><span>建議最多買進</span><b>${lots} 張${odd?` ${odd} 股`:""}</b><small>共 ${sh.toLocaleString()} 股</small></div>
+    <div class="kpi"><span>部位金額</span><b>${n0(pos)}</b><small>占本金 ${(pos/cap*100).toFixed(0)}%</small></div>
+    <div class="kpi"><span>觸及停損的實際虧損</span><b class="bad">−${n0(sh*per)}</b></div>
+    ${rr!=null?`<div class="kpi"><span>報酬風險比</span><b>${rr.toFixed(2)}</b><small>目標 ${t}</small></div>`:""}</div>
+    ${w.map(x=>`<div class="alertli warn2">• ${x}</div>`).join("")}`;
+}
+init();calc();
+</script></body></html>
