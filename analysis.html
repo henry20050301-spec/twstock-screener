@@ -82,6 +82,7 @@ section{display:none}section.on{display:block}
   <div class="cta"><a class="btn ghost" href="index.html">← 回選股篩選</a></div>
 </div></section>
 <div class="wrap" style="padding-top:26px">
+<div class="row" id="adjbar" style="margin:4px 0 10px"></div>
 <div class="tabs" id="tabs">
   <button data-t="cmp" class="on">① 多股比較</button>
   <button data-t="bt">② 策略回測比較</button>
@@ -96,7 +97,7 @@ section{display:none}section.on{display:block}
     <div class="row"><input id="code" placeholder="輸入代號或名稱，如 2330" onkeydown="if(event.key==='Enter')addCode()">
       <button class="primary" onclick="addCode()">加入（最多 6 檔）</button>
       <button onclick="loadWL()">⭐ 載入自選股</button>
-      <select id="rng" onchange="cmp()"><option value="22">1個月</option><option value="66" selected>3個月</option><option value="130">全部</option></select></div>
+      <select id="rng" onchange="cmp()"><option value="22">1個月</option><option value="66" selected>3個月</option><option value="130">6個月</option><option value="260">1年</option><option value="520">全部（最長 2 年）</option></select></div>
     <div class="row" id="chips"></div>
     <div id="cmpout"></div>
   </div>
@@ -107,7 +108,7 @@ section{display:none}section.on{display:block}
     <div class="mu">勾選多個策略，用過去股價歷史比較「訊號出現後持有 N 天」的表現，並和全市場平均對照。</div>
     <div class="row" id="stl"></div>
     <div class="mu" id="btnote" style="margin:6px 0 2px;line-height:1.8"></div>
-    <div class="row"><label>持有天數 <select id="hold"><option>5</option><option selected>10</option><option>20</option></select></label>
+    <div class="row"><label>持有天數 <select id="hold"><option>5</option><option selected>10</option><option>20</option><option>60</option></select></label>
       <button class="primary" onclick="runBt()">開始回測</button></div>
     <div id="btout"></div>
   </div>
@@ -115,7 +116,7 @@ section{display:none}section.on{display:block}
 
 <section id="sc">
   <div class="card">
-    <div class="row"><label>成交量前 150 大個股，觀察期 <select id="sn" onchange="scat()"><option value="22">1個月</option><option value="66" selected>3個月</option></select></label>
+    <div class="row"><label>成交量前 150 大個股，觀察期 <select id="sn" onchange="scat()"><option value="22">1個月</option><option value="66" selected>3個月</option><option value="260">1年</option></select></label>
       <span class="mu">橫軸＝年化波動（風險），縱軸＝區間報酬；點一個點加入「多股比較」</span></div>
     <div id="scout"></div>
   </div>
@@ -142,6 +143,7 @@ section{display:none}section.on{display:block}
     <div id="mkout"><div class="mu" style="margin-top:10px">計算中…</div></div>
   </div>
 </section>
+<script src="adj.js"></script>
 <script src="judge.js"></script>
 <script>
 const $=id=>document.getElementById(id),COL=["#2563eb","#f59e0b","#16a34a","#dc2626","#9333ea","#0891b2"];
@@ -151,9 +153,23 @@ const sp=x=>`<span class="${cls(x)}">${pc(x)}</span>`;
 const sd=a=>{a=a.filter(x=>x!=null);const m=a.reduce((p,q)=>p+q,0)/a.length;return Math.sqrt(a.reduce((p,q)=>p+(q-m)**2,0)/(a.length-1))};
 const annVol=c=>{const r=[];for(let i=1;i<c.length;i++)r.push(c[i]/c[i-1]-1);return sd(r)*Math.sqrt(252)*100};
 
+let DR="",ND=0,ADJ={},ADJON=true,HASLONG=false;
+async function loadAll(){
+  const j=async p=>{try{const r=await fetch(p);return r.ok?await r.json():null}catch(e){return null}};
+  const[s0,rec,lg]=await Promise.all([j("data/screener.json"),j("data/history.json"),j("data/hist_long.json")]);
+  if(!s0||!rec)throw 0;
+  const m=mergeHistory(lg,rec);H=m.H;ADJ=m.ADJ;HASLONG=m.hasLong;S=s0.stocks;
+  try{ADJON=localStorage.getItem("adjon")!=="0"}catch(e){}
+  applyAdj(H,ADJ,ADJON);
+  const mx=Math.max(...Object.values(H).map(h=>h.d.length)),ref=Object.values(H).find(h=>h.d.length===mx).d;
+  DR=ref[0][0]+"～"+ref[ref.length-1][0];ND=mx;return s0}
+function adjBar(){const n=Object.keys(ADJ).length;
+  $("adjbar").innerHTML=`<span class="mu">資料範圍 ${DR}（${ND} 個交易日）${HASLONG?"":"　<b class=\"warn2\">尚未建立長期歷史，目前只有近半年（請執行每週流程）</b>"}</span>
+   <label><input type="checkbox" id="adjck" ${ADJON?"checked":""} ${n?"":"disabled"} onchange="setAdj(this.checked)"> 使用還原權息價${n?`（${n} 檔有除權息調整）`:"（需要長期歷史）"}</label>`}
+function setAdj(on){ADJON=on;try{localStorage.setItem("adjon",on?"1":"0")}catch(e){}applyAdj(H,ADJ,on);BR=null;cmp();
+  if($("mk").classList.contains("on"))breadth();if($("bt").classList.contains("on")&&$("btout").innerHTML)runBt();adjBar()}
 async function init(){
-  try{const[a,b]=await Promise.all([fetch("data/screener.json").then(r=>r.json()),fetch("data/history.json").then(r=>r.json())]);
-    S=a.stocks;H=b;$("meta").textContent=`資料日期 ${a.updated}，共 ${S.length} 檔`}
+  try{const a=await loadAll();$("meta").textContent=`資料日期 ${a.updated}，共 ${S.length} 檔`;adjBar()}
   catch(e){$("meta").textContent="讀不到 data/ 資料，請先在 GitHub Actions 執行 daily-update。";return}
   S.forEach(s=>SM[s.c]=s);
   const q=(location.hash.match(/[#&]c=([\d,]+)/)||[])[1];
@@ -233,7 +249,7 @@ function runBt(){
   const keys=[...document.querySelectorAll(".st:checked")].map(e=>e.value);if(!keys.length)return;
   $("btout").innerHTML='<div class="mu">計算中…</div>';
   setTimeout(()=>{
-    const Hd=+$("hold").value,acc={ALL:[]};keys.forEach(k=>acc[k]=[]);
+    const Hd=+$("hold").value,acc={ALL:[]},dd={ALL:[]};keys.forEach(k=>{acc[k]=[];dd[k]=[]});
     for(const c in H){const d=H[c].d;if(d.length<70||/^00/.test(c))continue;
       const cl=d.map(x=>x[1]),vo=d.map(x=>x[2]),P=[0];cl.forEach((v,i)=>P.push(P[i]+v));
       const ma=(i,n)=>(P[i+1]-P[i+1-n])/n;
@@ -247,15 +263,17 @@ function runBt(){
         for(let k=t-13;k<=t;k++){const df=cl[k]-cl[k-1];df>0?up+=df:dn-=df}
         const m20=ma(t,20),sdv=Math.sqrt(Math.max(P2[t+1]-P2[t-19]-20*m20*m20,0)/20),pbv=sdv>0?(cl[t]-(m20-2*sdv))/(4*sdv):.5;
         const x={c:cl[t],pc:cl[t-1],m5:ma(t,5),m20:ma(t,20),m60:ma(t,60),pm20:ma(t-1,20),hi,vr:g>0?vo[t]/(g/5):0,rsi:dn===0?100:100-100/(1+up/dn),osc:DIF[t]-SIG[t],bw:sdv>0?4*sdv/m20*100:null,vol:vo[t]/1000,dif:DIF[t],mx:DIF[t]>SIG[t]&&DIF[t-1]<=SIG[t-1],k:K[t],kx:K[t]>D[t]&&K[t-1]<=D[t-1],pb:pbv};
-        acc.ALL.push(r);for(const k of keys)if(STR[k](x))acc[k].push(r)}}
+        acc.ALL.push(r);dd.ALL.push(d[t][0]);for(const k of keys)if(STR[k](x)){acc[k].push(r);dd[k].push(d[t][0])}}}
     const st=a=>{if(!a.length)return null;const s=[...a].sort((p,q)=>p-q);return{n:a.length,m:a.reduce((p,q)=>p+q,0)/a.length*100,md:s[s.length>>1]*100,w:a.filter(x=>x>0).length/a.length*100}};
     const B=st(acc.ALL);if(!B){$("btout").innerHTML="歷史資料不足（需要約 70 個交易日以上）。";return}
+    const ds=[...dd.ALL].sort(),sd=ds[ds.length>>1],hm=(k,h)=>{const q=acc[k].filter((_,i)=>h===1?dd[k][i]<=sd:dd[k][i]>sd);return q.length>=20?q.reduce((p,c)=>p+c,0)/q.length*100:null};
+    const hx=(k,h)=>{const u=hm(k,h),b=hm("ALL",h);return u==null||b==null?null:u-b};
     const R=keys.map(k=>[k,st(acc[k])]).filter(x=>x[1]),mx=Math.max(...R.map(x=>Math.abs(x[1].m-B.m)),.1);
-    const rowsH=R.map(([k,s])=>{const ex=s.m-B.m;return `<tr><td>${k}</td><td>${s.n.toLocaleString()}</td><td>${sp(s.m)}</td><td>${sp(s.md)}</td><td>${s.w.toFixed(1)}%</td><td>${sp(ex)}</td>
+    const rowsH=R.map(([k,s])=>{const ex=s.m-B.m;return `<tr><td>${k}</td><td>${s.n.toLocaleString()}</td><td>${sp(s.m)}</td><td>${sp(s.md)}</td><td>${s.w.toFixed(1)}%</td><td>${sp(ex)}</td>${(()=>{const p=hx(k,1),q=hx(k,2);return `<td>${p==null?"–":sp(p)}</td><td>${q==null?"–":sp(q)}</td><td>${p==null||q==null?"–":(p>0&&q>0)||(p<0&&q<0)?"<span class=ok>✓ 一致</span>":"<span class=warn2>✗ 不一致</span>"}</td>`})()}
       <td style="text-align:left"><span class="bar" style="width:${Math.abs(ex)/mx*80}px;background:var(${ex>=0?"--up":"--dn"})"></span></td></tr>`}).join("");
-    $("btout").innerHTML=`<div class="tw"><table><tr><th>策略</th><th>訊號數</th><th>平均報酬</th><th>中位數</th><th>勝率</th><th>超額報酬</th><th style="text-align:left">vs 全市場</th></tr>
-      <tr><td>全市場基準</td><td>${B.n.toLocaleString()}</td><td>${sp(B.m)}</td><td>${sp(B.md)}</td><td>${B.w.toFixed(1)}%</td><td>–</td><td></td></tr>${rowsH}</table></div>
-      <p class="mu">解讀注意：①歷史只有約半年，只代表這段期間的行情；②股價未還原權息，除息會被當成下跌；③訊號連續出現的樣本彼此重疊，實際獨立樣本比數字少；④KD 以收盤價近似計算；⑤已排除股價低於 10 元或成交量低於 500 張的樣本；⑥未計手續費與稅；⑦報酬已限制在 −50% 到 +100%。這是比較策略的相對強弱，不是買賣建議。</p>`;
+    $("btout").innerHTML=`<div class="tw"><table><tr><th>策略</th><th>訊號數</th><th>平均報酬</th><th>中位數</th><th>勝率</th><th>超額報酬</th><th>前半期超額</th><th>後半期超額</th><th>一致性</th><th style="text-align:left">vs 全市場</th></tr>
+      <tr><td>全市場基準</td><td>${B.n.toLocaleString()}</td><td>${sp(B.m)}</td><td>${sp(B.md)}</td><td>${B.w.toFixed(1)}%</td><td>–</td><td>–</td><td>–</td><td>–</td><td></td></tr>${rowsH}</table></div>
+      <p class="mu">解讀注意：①樣本期間 ${DR}（${ND} 個交易日），只代表這段期間的行情；②${ADJON&&Object.keys(ADJ).length?"已使用還原權息價":"使用未還原權息的價格，除息會被當成下跌"}；前半期／後半期是把樣本日期對半切，兩段超額報酬方向一致才算穩定；③訊號連續出現的樣本彼此重疊，實際獨立樣本比數字少；④KD 以收盤價近似計算；⑤已排除股價低於 10 元或成交量低於 500 張的樣本；⑥未計手續費與稅；⑦報酬已限制在 −50% 到 +100%。這是比較策略的相對強弱，不是買賣建議。</p>`;
   },30);
 }
 
@@ -303,7 +321,7 @@ function breadth(){
   if(!Object.keys(H).length)return;
   if(!BR)BR=calcBreadth();
   if(BR.length<22){$("mkout").innerHTML='<div class="mu" style="margin-top:10px">歷史資料不足，無法計算市場廣度。</div>';return}
-  const R=BR.slice(-60),Lt=R[R.length-1],pv=R[Math.max(0,R.length-6)];
+  const R=BR.slice(-120),Lt=R[R.length-1],pv=R[Math.max(0,R.length-6)];
   const p20=r=>r.n20?r.a20/r.n20*100:null,p60=r=>r.n60?r.a60/r.n60*100:null,fx=(x,d=0)=>x==null?"–":x.toFixed(d);
   const a=p20(Lt),b=p60(Lt),ap=p20(pv),bp=p60(pv),adv=Lt.adv/Math.max(Lt.adv+Lt.dec,1)*100,t=[];
   t.push(a>=75?"多數股票站在月線之上，市場普遍偏強（短線偏熱），要留意過熱後的回檔。":a>=50?"過半股票站穩月線，市場結構相對健康。":a>=25?"站上月線的股票不到一半，多空拉鋸，只有部分個股強勢。":"多數股票在月線之下，市場結構偏弱。");
