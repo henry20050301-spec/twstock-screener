@@ -15,10 +15,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests yfinance pandas
+      - name: Long history with dividend adjustment
+        continue-on-error: true
+        run: python longhist.py
       - run: python fundamentals.py
       - name: Commit data
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git add data/fund.json
+          git add data/fund.json data/hist_long.json data/hist_long_meta.json
           git diff --cached --quiet || (git commit -m "fundamentals $(date -u +%F)" && git pull --rebase && git push)
