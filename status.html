@@ -2,6 +2,14 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>資料狀態｜台股選股</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#171b28">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="台股選股">
 <link rel="stylesheet" href="base.css">
 <style>.cov{display:grid;grid-template-columns:170px 1fr 120px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)}
 .cb{height:10px;background:var(--bd);border-radius:5px;overflow:hidden}.cb i{display:block;height:100%}
@@ -18,6 +26,7 @@
   <p>哪些資料有抓到、哪些沒有、最近一次執行有沒有警告</p>
 </div></section>
 <div class="wrap" style="padding-top:22px" id="app"><div class="card mu">載入中…</div></div>
+<div class="wrap" style="padding-top:0"><div class="card" id="pwa"></div></div>
 <div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
 <script>
 const $=id=>document.getElementById(id),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -51,4 +60,11 @@ const j=async p=>{try{const r=await fetch(p,{cache:"no-store"});if(!r.ok)throw 0
   <div class="card"><h3 style="margin-top:0">各欄位資料完整度</h3><div class="mu" style="margin-bottom:6px">比例偏低代表該資料來源沒抓到，或本來就只涵蓋部分股票（例如法人僅上市、連續配息僅上市）。</div>${cov}</div>
   <div class="card"><h3 style="margin-top:0">最近一次執行紀錄</h3><div class="log">${logs||"（沒有紀錄）"}</div></div>`;
 })();
-</script></body></html>
+function pwaCard(){const inst=window.isStandalone&&isStandalone(),can=window.canInstall&&canInstall();
+  $("pwa").innerHTML=`<h3 style="margin-top:0">📲 安裝成手機 App</h3><div class="mu" style="line-height:1.8">${inst?"✓ 你目前就是用 App 模式開啟。":"加到主畫面後會像 App 一樣全螢幕開啟，沒有網路時也能看上一次載入的資料。"}</div>
+  ${inst?"":`<div class="row">${can?'<button class="primary" id="ib">安裝到這個裝置</button>':""}</div>
+  <div class="mu" style="line-height:1.9"><b>Android（Chrome）：</b>右上角選單 ⋮ → 「安裝應用程式」或「加到主畫面」。<br><b>iPhone／iPad（Safari）：</b>下方「分享」圖示 → 「加入主畫面」。<br><b>電腦（Chrome／Edge）：</b>網址列右側的「安裝」圖示。</div>`}`;
+  const b=$("ib");if(b)b.onclick=async()=>{await installApp();pwaCard()}}
+pwaCard();document.addEventListener("pwa-ready",pwaCard);document.addEventListener("pwa-installed",pwaCard);
+</script><script src="pwa.js"></script>
+</body></html>
