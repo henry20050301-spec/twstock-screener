@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>台股選股篩選</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#171b28">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="台股選股">
 <style>
 :root{color-scheme:dark;--bg:#171b28;--card:#222839;--tx:#f2f4f8;--mu:#9aa3b8;--bd:#313a54;--up:#ff6b6b;--dn:#34d399;--ac:#ff5a68;--ac2:#ff8a5c;--soft:rgba(255,90,104,.13);--sh:0 2px 10px rgba(0,0,0,.28)}
 *{box-sizing:border-box}
@@ -441,5 +449,6 @@ $("mx").onclick=closeM;$("md").onclick=e=>{if(e.target.id==="md")closeM()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeM()});
 load();
 </script>
+<script src="pwa.js"></script>
 </body>
 </html>
