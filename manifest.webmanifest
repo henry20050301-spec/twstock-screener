@@ -1,0 +1,22 @@
+{
+  "name": "台股選股",
+  "short_name": "台股選股",
+  "description": "台股篩選、個股診斷、策略回測與持股風險試算",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#171b28",
+  "theme_color": "#171b28",
+  "lang": "zh-Hant",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "選股篩選", "url": "./index.html" },
+    { "name": "持股試算", "url": "./portfolio.html" },
+    { "name": "訊號追蹤", "url": "./track.html" }
+  ]
+}
