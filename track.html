@@ -2,6 +2,14 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>訊號追蹤｜台股選股</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#171b28">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="台股選股">
 <link rel="stylesheet" href="base.css">
 <style>.cell{line-height:1.5}.cell small{display:block;color:var(--mu);font-size:11.5px}
 .verdict{padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);line-height:1.75}
@@ -56,4 +64,5 @@ const pc=(x,d=1)=>x==null?"–":(x>0?"+":"")+x.toFixed(d)+"%",cls=x=>x>0?"up":x<
     <b>規則群組：</b>來自 repo 的 <code>alerts.json</code>，在選股頁按「🔔 複製通知規則」即可取得內容。
   </div>`;
 })();
-</script></body></html>
+</script><script src="pwa.js"></script>
+</body></html>
