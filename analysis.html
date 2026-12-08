@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>台股分析工具</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#171b28">
+<meta name="theme-color" content="#e9e9eb">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -78,7 +78,13 @@ section{display:none}section.on{display:block}
 .tile{min-height:88px;border-radius:12px;padding:10px 12px;color:#fff;text-decoration:none;display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--bd);transition:.15s}
 .tile:hover{transform:translateY(-2px);border-color:var(--ac)}.tile b{font-size:15px}.tile span{font-size:12.5px;opacity:.95}
 .top nav{flex-wrap:wrap;justify-content:center}
-</style></head><body>
+</style><link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&display=swap"></noscript>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css">
+</head><body>
 <header class="top"><div class="in">
   <div class="logo2"><i>▲</i><b>台股</b> 選股</div>
   <nav><a href="index.html">選股篩選</a><a class="on" href="analysis.html">分析工具</a><a href="portfolio.html">持股試算</a><a href="track.html">訊號追蹤</a><a href="status.html">資料狀態</a></nav>
@@ -130,7 +136,6 @@ section{display:none}section.on{display:block}
   </div>
 </section>
 
-<div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
 <section id="hm">
   <div class="card">
     <div class="row"><label>顏色依據 <select id="hmode" onchange="heat()"><option value="pct">平均漲跌幅</option><option value="fb">外資買賣超（張，上市）</option><option value="vr">平均量比（相對放量）</option></select></label>
@@ -151,6 +156,8 @@ section{display:none}section.on{display:block}
     <div id="mkout"><div class="mu" style="margin-top:10px">計算中…</div></div>
   </div>
 </section>
+</div>
+<div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
 <script src="adj.js"></script>
 <script src="judge.js"></script>
 <script>
@@ -317,7 +324,7 @@ function svgLines(R,ser,lo,hi,ref){
   const W=860,Hh=190,L=40,Rr=8,X=i=>L+i*(W-L-Rr)/Math.max(R.length-1,1),Y=v=>Hh-24-(v-lo)/(hi-lo)*(Hh-40);let g="";
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--bd)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mu)">${v.toFixed(0)}</text>`}
   if(ref!=null)g+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="var(--mu)" stroke-dasharray="4"/>`;
-  ser.forEach(s=>{const p=R.map((r,i)=>{const v=s.v(r);return v==null?null:`${X(i).toFixed(1)},${Y(v).toFixed(1)}`}).filter(Boolean).join(" ");if(p)g+=`<polyline points="${p}" fill="none" stroke="${s.c}" stroke-width="2"/>`});
+  ser.forEach(s=>{const p=R.map((r,i)=>{const v=s.v(r);return v==null?null:`${X(i).toFixed(1)},${Y(v).toFixed(1)}`}).filter(Boolean).join(" ");if(p)g+=`<polyline points="${p}" fill="none" stroke="${s.c}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="0.1 6.5"/>`});
   g+=`<text x="${L}" y="${Hh-4}" font-size="11" fill="var(--mu)">${R[0].d}</text><text x="${W-Rr}" y="${Hh-4}" text-anchor="end" font-size="11" fill="var(--mu)">${R[R.length-1].d}</text>`;
   return `<svg viewBox="0 0 ${W} ${Hh}" width="100%">${g}</svg>`}
 function svgBars(R,fn){
@@ -342,7 +349,7 @@ function breadth(){
   $("mkout").innerHTML=`<div class="kpis">${kp("站上 20 日線",fx(a)+"%",`5 日前 ${fx(ap)}%`)}${kp("站上 60 日線",fx(b)+"%",`5 日前 ${fx(bp)}%`)}
     ${kp("上漲／下跌家數",`<span class="up">${Lt.adv}</span> / <span class="dn">${Lt.dec}</span>`,`上漲占 ${adv.toFixed(0)}%`)}${kp("創 20 日新高／新低",`<span class="up">${Lt.nh}</span> / <span class="dn">${Lt.nl}</span>`,"（以收盤價計）")}</div>
     <h4>市場體質判讀（${Lt.d}）</h4><ul class="jsug" style="padding-left:20px;line-height:1.8">${t.map(x=>`<li>${x}</li>`).join("")}</ul>
-    <h4>站上均線的股票比例（%）<span class="mu">　<span style="color:#f59e0b">━ 20 日線</span>　<span style="color:#60a5fa">━ 60 日線</span></span></h4>${svgLines(R,[{c:"#f59e0b",v:p20},{c:"#60a5fa",v:p60}],0,100,50)}
+    <h4>站上均線的股票比例（%）<span class="mu">　<span style="color:var(--ac)">●●● 20 日線</span>　<span>●●● 60 日線</span></span></h4>${svgLines(R,[{c:"var(--ac)",v:p20},{c:"var(--tx)",v:p60}],0,100,50)}
     <h4>每日上漲家數 − 下跌家數</h4>${svgBars(R,r=>r.adv-r.dec)}
     <h4>創 20 日新高家數 − 新低家數</h4>${svgBars(R,r=>r.nh-r.nl)}
     <p class="mu">樣本為資料庫內的上市櫃個股（不含 ETF），不是加權指數；60 日線比例需要 60 天以上歷史，所以只有較近的日期有資料。價格為未還原權息的收盤價。這是描述市場狀態，不是預測。</p>`;
@@ -371,5 +378,5 @@ function heat(){
    <p class="mu">成交值＝收盤價×成交股數（估算，未含上櫃以外的細節差異）；已排除 ETF；外資買賣超僅含上市股票。</p>`;
 }
 init();
-</script></div><script src="pwa.js"></script>
+</script><script src="pwa.js"></script>
 </body></html>
