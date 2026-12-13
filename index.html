@@ -106,6 +106,8 @@ svg{vertical-align:middle}
 @media (max-width:640px){.top .in{grid-template-columns:auto 1fr;height:auto;padding:10px 12px}.top .meta{display:none}.top nav{justify-content:flex-end;gap:16px}.banner{padding:44px 14px 40px}}
 .star{cursor:pointer;color:var(--mu);margin-right:6px;font-size:15px;user-select:none}.star:hover{color:#fbbf24}.star.on{color:#fbbf24}
 th:first-child,td:first-child{min-width:96px}th:nth-child(2),td:nth-child(2){left:96px}
+.judge-rank,.judge-score,.judge-tone{text-align:center}
+.judge-rank b,.judge-score b{font-size:15px}
 .mychip{display:inline-flex;align-items:center}.mychip b{cursor:pointer;color:var(--mu);font-size:12px;padding:0 6px}.mychip b:hover{color:var(--ac)}
 #sb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin-top:14px}
@@ -226,7 +228,7 @@ th:first-child,td:first-child{min-width:96px}th:nth-child(2),td:nth-child(2){lef
 <script src="adj.js"></script>
 <script src="judge.js"></script>
 <script>
-const COLS=[["c","代號"],["n","名稱"],["close","收盤"],["pct","漲跌%"],["vol","成交量(張)"],["vr","量比"],
+const COLS=[["c","代號"],["n","名稱"],["_jr","綜合排名"],["_js","綜合評分"],["_jt","綜合判斷"],["close","收盤"],["pct","漲跌%"],["vol","成交量(張)"],["vr","量比"],
 ["ma20","20MA"],["ma60","60MA"],["rsi","RSI"],["pe","本益比"],["dy","殖利率%"],["pb","淨值比"],["fb","外資(張)"],["fs","外資連買"],["ts","投信連買"],["rv","營收YoY%"],["eps","EPS"],["osc","MACD柱"],["k","K"],["bp","布林%B"],["roe","ROE%"],["gm","毛利率%"],["om","營益率%"],["spark","30日"]];
 let DATA=[],sk="vol",asc=false;
 const $=id=>document.getElementById(id), val=id=>{const v=$(id).value;return v===""?null:+v};
@@ -312,8 +314,9 @@ function render(){
   $("cnt").innerHTML=`<span>符合條件 <b>${r.length.toLocaleString()}</b> 檔</span><span class="meta">每頁 ${PS} 檔・第 ${PG} / ${pages} 頁・點任一列看走勢圖</span>`;
   const f=(x,d=2)=>x==null?"–":x.toFixed(d);
   $("bd").innerHTML=r.length?r.slice((PG-1)*PS,PG*PS).map(s=>{const c=sgn(s.pct);
-    return `<tr data-c="${s.c}"><td class="code"><span class="star ${WL.has(s.c)?"on":""}" data-s="${s.c}" title="加入／移除自選">${WL.has(s.c)?"★":"☆"}</span>${s.c}</td><td>${s.n}<span class="tag">${s.m}</span>${s.ind?`<span class="tag ind">${esc(s.ind)}</span>`:""}${evB(s)}</td><td class="${c}">${f(s.close)}</td>
-    <td class="${c}">${s.pct>0?"+":""}${f(s.pct)}</td><td>${Math.round(s.vol/1000).toLocaleString()}</td>
+    return `<tr data-c="${s.c}"><td class="code"><span class="star ${WL.has(s.c)?"on":""}" data-s="${s.c}" title="加入／移除自選">${WL.has(s.c)?"★":"☆"}</span>${s.c}</td><td>${s.n}<span class="tag">${s.m}</span>${s.ind?`<span class="tag ind">${esc(s.ind)}</span>`:""}${evB(s)}</td>
+    <td class="judge-rank">${s._jr==null?"–":`<b>#${s._jr}</b>`}</td><td class="judge-score">${s._js==null?"–":`<b>${s._js}</b>`}</td><td class="judge-tone">${s._jt?`<span style="color:${s._jTone||"#64748b"}">${esc(s._jt)}</span>`:"–"}</td>
+    <td class="${c}">${f(s.close)}</td><td class="${c}">${s.pct>0?"+":""}${f(s.pct)}</td><td>${Math.round(s.vol/1000).toLocaleString()}</td>
     <td>${f(s.vr)}</td><td>${f(s.ma20)}</td><td>${f(s.ma60)}</td><td>${f(s.rsi,1)}</td>
     <td>${f(s.pe,1)}</td><td>${f(s.dy)}</td><td>${f(s.pb)}</td><td class="${sgn(s.fb)}">${s.fb==null?"–":s.fb.toLocaleString()}</td><td>${s.fs==null?"–":s.fs}</td><td>${s.ts==null?"–":s.ts}</td><td class="${sgn(s.rv)}">${f(s.rv,1)}</td><td>${f(s.eps)}</td><td class="${sgn(s.osc)}">${f(s.osc)}</td><td>${f(s.k,0)}</td><td>${f(s.bp)}</td><td>${f(s.roe,1)}</td><td>${f(s.gm,1)}</td><td>${f(s.om,1)}</td><td>${spark(s.spark)}</td></tr>`}).join("")
     :`<tr class="norow"><td colspan="${COLS.length}">沒有符合條件的股票，試著放寬條件，或按「重設條件」</td></tr>`;
@@ -324,11 +327,30 @@ function render(){
 }
 function fillInd(){const v=$("f_ind").value,L=[...new Set(DATA.map(s=>s.ind).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"zh-Hant"));
   $("f_ind").innerHTML='<option value="">全部產業</option>'+L.map(x=>`<option>${esc(x)}</option>`).join("");$("f_ind").value=v}
+function prepareJudgments(){
+  if(!window.judge)return;
+  DATA.forEach(s=>{
+    if(s._jPrepared)return;
+    try{
+      const j=judge(s,DATA);
+      s._js=j.score;
+      s._jt=j.tone[0];
+      s._jTone=j.tone[1];
+    }catch(e){
+      s._js=null;s._jt="資料不足";s._jTone="#64748b";
+    }
+    s._jPrepared=true;
+  });
+  const ranked=DATA.filter(s=>s._js!=null&&!/^00/.test(s.c)).sort((a,b)=>b._js-a._js);
+  ranked.forEach((s,i)=>{s._jr=i+1});
+  DATA.forEach(s=>{if(s._js==null)s._jr=null});
+}
 function init(){
   fillInd();
+  prepareJudgments();
   $("hd").innerHTML=COLS.map(([k,t])=>`<th data-k="${k}" class="${k===sk?"cur":""}">${t}${k===sk?(asc?" ▲":" ▼"):""}</th>`).join("");
   $("hd").querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(k==="spark")return;
-    asc=(sk===k)?!asc:false;sk=k;PG=1;init()});
+    asc=(sk===k)?!asc:(k==="_jr"?true:false);sk=k;PG=1;init()});
   render();
 }
 function badges(){document.querySelectorAll(".tab").forEach(t=>{
