@@ -6,6 +6,17 @@
   window.canInstall = () => !!dp;
   window.isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
   window.installApp = async () => { if (!dp) return false; dp.prompt(); const r = await dp.userChoice; dp = null; return r.outcome === "accepted" };
-  if ("serviceWorker" in navigator && /^https?:/.test(location.protocol))
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  if ("serviceWorker" in navigator && /^https?:/.test(location.protocol)) {
+    window.addEventListener("load", async () => {
+      try {
+        const registration = await navigator.serviceWorker.register("sw.js");
+        await registration.update();
+      } catch (_) {}
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && navigator.serviceWorker.controller)
+        navigator.serviceWorker.controller.postMessage({ type: "UPDATE" });
+    });
+    navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
+  }
 })();
