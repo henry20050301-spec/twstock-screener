@@ -1,0 +1,72 @@
+From a4e0aab68c582a662c893fbd1776e129a6d87a84 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 14 Dec 2026 09:49:50 +0000
+Subject: [PATCH] =?UTF-8?q?=E5=BB=B6=E9=81=B2=E8=A1=8C=E6=83=85=EF=BC=9A?=
+ =?UTF-8?q?=E6=8E=92=E9=99=A4=E6=8E=92=E5=90=8D=E8=88=87=E7=94=A2=E6=A5=AD?=
+ =?UTF-8?q?=E8=B3=87=E9=87=91=E6=B5=81=E5=90=91=E3=80=81=E6=8C=81=E8=82=A1?=
+ =?UTF-8?q?=E9=A0=81=E6=A8=99=E7=A4=BA=E5=BB=B6=E9=81=B2=E3=80=81=E6=81=A2?=
+ =?UTF-8?q?=E5=BE=A9=E8=B5=B0=E5=8B=A2=E5=9C=96=E6=8F=90=E7=A4=BA?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ analysis.html  | 2 +-
+ index.html     | 6 +++---
+ portfolio.html | 2 +-
+ 3 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/analysis.html b/analysis.html
+index 4e6dc85..7b926b5 100644
+--- a/analysis.html
++++ b/analysis.html
+@@ -363,7 +363,7 @@ function runJ(c){const v=String(c||$("jcode").value).trim();if(!v)return;const s
+ /* ④ 產業資金流向 */
+ function heat(){
+   if(!S.length)return;const m=$("hmode").value,G={};
+-  S.forEach(s=>{if(/^00/.test(s.c))return;const k=s.ind||"未分類",g=G[k]||(G[k]={n:k,c:0,up:0,pct:0,tv:0,fb:0,vr:0,nv:0});
++  S.forEach(s=>{if(s.stale||/^00/.test(s.c))return;const k=s.ind||"未分類",g=G[k]||(G[k]={n:k,c:0,up:0,pct:0,tv:0,fb:0,vr:0,nv:0});
+     g.c++;g.pct+=s.pct||0;if(s.pct>0)g.up++;g.tv+=s.close*s.vol;if(s.fb!=null)g.fb+=s.fb;if(s.vr!=null){g.vr+=s.vr;g.nv++}});
+   const A=Object.values(G).map(g=>({...g,avg:g.pct/g.c,vrA:g.nv?g.vr/g.nv:null,tv:g.tv/1e8})).sort((x,y)=>y.tv-x.tv);
+   if(A.length<2||(A.length===1&&A[0].n==="未分類")){$("hmout").innerHTML='<div class="mu" style="margin-top:10px">尚無產業別資料，請先在 GitHub Actions 重新執行 daily-update。</div>';return}
+diff --git a/index.html b/index.html
+index 36eb480..dfd89ac 100644
+--- a/index.html
++++ b/index.html
+@@ -312,7 +312,7 @@ function list(){return filt().sort((a,b)=>{const x=a[sk],y=b[sk];if(x==null)retu
+ function render(){
+   const r=list();
+   const pages=Math.max(1,Math.ceil(r.length/PS));PG=Math.min(PG,pages);
+-  $("cnt").innerHTML=`<span>符合條件 <b>${r.length.toLocaleString()}</b> 檔</span><span class="meta">延遲行情 ${STALE} 檔已排除・每頁 ${PS} 檔・第 ${PG} / ${pages} 頁</span>`;
++  $("cnt").innerHTML=`<span>符合條件 <b>${r.length.toLocaleString()}</b> 檔</span><span class="meta">延遲行情 ${STALE} 檔已排除・每頁 ${PS} 檔・第 ${PG} / ${pages} 頁・點任一列看走勢圖</span>`;
+   const f=(x,d=2)=>x==null?"–":x.toFixed(d);
+   $("bd").innerHTML=r.length?r.slice((PG-1)*PS,PG*PS).map(s=>{const c=sgn(s.pct);
+     return `<tr data-c="${s.c}"><td class="code"><span class="star ${WL.has(s.c)?"on":""}" data-s="${s.c}" title="加入／移除自選">${WL.has(s.c)?"★":"☆"}</span>${s.c}</td><td>${s.n}<span class="tag">${s.m}</span>${s.ind?`<span class="tag ind">${esc(s.ind)}</span>`:""}${evB(s)}</td>
+@@ -342,9 +342,9 @@ function prepareJudgments(){
+     }
+     s._jPrepared=true;
+   });
+-  const ranked=DATA.filter(s=>s._js!=null&&!/^00/.test(s.c)).sort((a,b)=>b._js-a._js);
++  const ranked=DATA.filter(s=>!s.stale&&s._js!=null&&!/^00/.test(s.c)).sort((a,b)=>b._js-a._js);
+   ranked.forEach((s,i)=>{s._jr=i+1});
+-  DATA.forEach(s=>{if(s._js==null)s._jr=null});
++  DATA.forEach(s=>{if(s.stale||s._js==null)s._jr=null});
+ }
+ function init(){
+   fillInd();
+diff --git a/portfolio.html b/portfolio.html
+index da67a8e..9a49976 100644
+--- a/portfolio.html
++++ b/portfolio.html
+@@ -85,7 +85,7 @@ function render(){
+   if(!R.length){$("pout").innerHTML='<div class="mu">還沒有持股，請在上方新增。</div>';$("rk").innerHTML="尚未輸入持股。";return}
+   const mv=R.reduce((a,r)=>a+r.mv,0),cost=R.reduce((a,r)=>a+r.cost,0),pl=mv-cost;
+   const fee=R.reduce((a,r)=>a+r.mv*(0.001425+(/^00/.test(r.c)?0.001:0.003)),0);
+-  const body=R.sort((a,b)=>b.mv-a.mv).map(r=>`<tr><td>${r.c} ${esc(r.s.n)}</td><td>${(r.q/1000).toLocaleString()}</td><td>${r.p.toFixed(2)}</td><td class="${cls(r.s.pct)}">${r.s.close.toFixed(2)}</td><td>${n0(r.mv)}</td>
++  const body=R.sort((a,b)=>b.mv-a.mv).map(r=>`<tr><td>${r.c} ${esc(r.s.n)}</td><td>${(r.q/1000).toLocaleString()}</td><td>${r.p.toFixed(2)}</td><td class="${cls(r.s.pct)}">${r.s.close.toFixed(2)}${r.s.stale?`<br><small class="mu">延遲（${r.s.price_date} 收盤）</small>`:""}</td><td>${n0(r.mv)}</td>
+     <td class="${cls(r.pl)}">${n0(r.pl)}</td><td class="${cls(r.pl)}">${pc(r.pct)}</td><td>${(r.mv/mv*100).toFixed(1)}%</td><td>${r.J&&r.J.score!=null?`<span style="color:${r.J.tone[1]}">${r.J.score}（${r.J.tone[0]}）</span>`:"–"}</td>
+     <td><a class="x" onclick="delH('${r.c}')" title="刪除">✕</a></td></tr>`).join("");
+   $("pout").innerHTML=`<div class="kpis">
+-- 
+2.43.0
+
