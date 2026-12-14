@@ -363,7 +363,7 @@ function runJ(c){const v=String(c||$("jcode").value).trim();if(!v)return;const s
 /* ④ 產業資金流向 */
 function heat(){
   if(!S.length)return;const m=$("hmode").value,G={};
-  S.forEach(s=>{if(/^00/.test(s.c))return;const k=s.ind||"未分類",g=G[k]||(G[k]={n:k,c:0,up:0,pct:0,tv:0,fb:0,vr:0,nv:0});
+  S.forEach(s=>{if(s.stale||/^00/.test(s.c))return;const k=s.ind||"未分類",g=G[k]||(G[k]={n:k,c:0,up:0,pct:0,tv:0,fb:0,vr:0,nv:0});
     g.c++;g.pct+=s.pct||0;if(s.pct>0)g.up++;g.tv+=s.close*s.vol;if(s.fb!=null)g.fb+=s.fb;if(s.vr!=null){g.vr+=s.vr;g.nv++}});
   const A=Object.values(G).map(g=>({...g,avg:g.pct/g.c,vrA:g.nv?g.vr/g.nv:null,tv:g.tv/1e8})).sort((x,y)=>y.tv-x.tv);
   if(A.length<2||(A.length===1&&A[0].n==="未分類")){$("hmout").innerHTML='<div class="mu" style="margin-top:10px">尚無產業別資料，請先在 GitHub Actions 重新執行 daily-update。</div>';return}

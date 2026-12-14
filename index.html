@@ -312,7 +312,7 @@ function list(){return filt().sort((a,b)=>{const x=a[sk],y=b[sk];if(x==null)retu
 function render(){
   const r=list();
   const pages=Math.max(1,Math.ceil(r.length/PS));PG=Math.min(PG,pages);
-  $("cnt").innerHTML=`<span>符合條件 <b>${r.length.toLocaleString()}</b> 檔</span><span class="meta">延遲行情 ${STALE} 檔已排除・每頁 ${PS} 檔・第 ${PG} / ${pages} 頁</span>`;
+  $("cnt").innerHTML=`<span>符合條件 <b>${r.length.toLocaleString()}</b> 檔</span><span class="meta">延遲行情 ${STALE} 檔已排除・每頁 ${PS} 檔・第 ${PG} / ${pages} 頁・點任一列看走勢圖</span>`;
   const f=(x,d=2)=>x==null?"–":x.toFixed(d);
   $("bd").innerHTML=r.length?r.slice((PG-1)*PS,PG*PS).map(s=>{const c=sgn(s.pct);
     return `<tr data-c="${s.c}"><td class="code"><span class="star ${WL.has(s.c)?"on":""}" data-s="${s.c}" title="加入／移除自選">${WL.has(s.c)?"★":"☆"}</span>${s.c}</td><td>${s.n}<span class="tag">${s.m}</span>${s.ind?`<span class="tag ind">${esc(s.ind)}</span>`:""}${evB(s)}</td>
@@ -342,9 +342,9 @@ function prepareJudgments(){
     }
     s._jPrepared=true;
   });
-  const ranked=DATA.filter(s=>s._js!=null&&!/^00/.test(s.c)).sort((a,b)=>b._js-a._js);
+  const ranked=DATA.filter(s=>!s.stale&&s._js!=null&&!/^00/.test(s.c)).sort((a,b)=>b._js-a._js);
   ranked.forEach((s,i)=>{s._jr=i+1});
-  DATA.forEach(s=>{if(s._js==null)s._jr=null});
+  DATA.forEach(s=>{if(s.stale||s._js==null)s._jr=null});
 }
 function init(){
   fillInd();

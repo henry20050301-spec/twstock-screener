@@ -85,7 +85,7 @@ function render(){
   if(!R.length){$("pout").innerHTML='<div class="mu">還沒有持股，請在上方新增。</div>';$("rk").innerHTML="尚未輸入持股。";return}
   const mv=R.reduce((a,r)=>a+r.mv,0),cost=R.reduce((a,r)=>a+r.cost,0),pl=mv-cost;
   const fee=R.reduce((a,r)=>a+r.mv*(0.001425+(/^00/.test(r.c)?0.001:0.003)),0);
-  const body=R.sort((a,b)=>b.mv-a.mv).map(r=>`<tr><td>${r.c} ${esc(r.s.n)}</td><td>${(r.q/1000).toLocaleString()}</td><td>${r.p.toFixed(2)}</td><td class="${cls(r.s.pct)}">${r.s.close.toFixed(2)}</td><td>${n0(r.mv)}</td>
+  const body=R.sort((a,b)=>b.mv-a.mv).map(r=>`<tr><td>${r.c} ${esc(r.s.n)}</td><td>${(r.q/1000).toLocaleString()}</td><td>${r.p.toFixed(2)}</td><td class="${cls(r.s.pct)}">${r.s.close.toFixed(2)}${r.s.stale?`<br><small class="mu">延遲（${r.s.price_date} 收盤）</small>`:""}</td><td>${n0(r.mv)}</td>
     <td class="${cls(r.pl)}">${n0(r.pl)}</td><td class="${cls(r.pl)}">${pc(r.pct)}</td><td>${(r.mv/mv*100).toFixed(1)}%</td><td>${r.J&&r.J.score!=null?`<span style="color:${r.J.tone[1]}">${r.J.score}（${r.J.tone[0]}）</span>`:"–"}</td>
     <td><a class="x" onclick="delH('${r.c}')" title="刪除">✕</a></td></tr>`).join("");
   $("pout").innerHTML=`<div class="kpis">
