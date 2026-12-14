@@ -235,7 +235,7 @@ const $=id=>document.getElementById(id), val=id=>{const v=$(id).value;return v==
 
 async function load(){
   try{const r=await fetch("data/screener.json",{cache:"no-store"});if(!r.ok)throw 0;
-    const j=await r.json();DATA=j.stocks;DATE=j.updated;$("meta").textContent=`資料日期：${j.updated}　共 ${DATA.length} 檔（上市+上櫃，每日收盤後更新）`;}
+    const j=await r.json();DATA=j.stocks;DATE=j.updated;const delayed=DATA.filter(s=>s.stale).length;const valid=DATA.length-delayed;$("meta").textContent=`資料日期：${j.updated}　可用行情 ${valid} 檔，延遲行情 ${delayed} 檔（上市+上櫃）`;}
   catch(e){DATA=demo();$("warn").style.display="block";$("meta").textContent="示範資料";}
   init();
   const hm=location.hash.match(/[#&]f=([^&]+)/);if(hm){try{applyF(JSON.parse(decodeURIComponent(hm[1])))}catch(e){}}
@@ -257,6 +257,7 @@ function filt(){
   const vr=val("f_vr"),rmin=val("f_rmin"),rmax=val("f_rmax"),dy=val("f_dy"),pe=val("f_pe"),pb=val("f_pb"),p=val("f_p"),v=val("f_v");
   const roe=val("f_roe"),gm=val("f_gm"),om=val("f_om"),dyr=val("f_dyrs"),epg=val("f_epsg"),indv=$("f_ind").value,bwv=val("f_bw"),fs=val("f_fs"),ts=val("f_ts"),f5=val("f_f5"),rv=val("f_rv"),rm=val("f_rm"),ep=val("f_eps");
   return DATA.filter(s=>{
+     if(s.stale||s.pct==null)return false;
     if(m&&s.m!==m)return false;
     if($("f_etf").checked&&/^00/.test(s.c))return false;
     if(onlyWL&&!WL.has(s.c))return false;
