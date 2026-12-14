@@ -380,10 +380,12 @@ def build(code, h, today, v, ex=None):
         vr = round(vo[-1] / (sum(vo[-6:-1]) / 5), 2)
     hi = max(cl[-21:-1]) if len(cl) >= 21 else None
     prev = today["close"] - (today["chg"] or 0)
-    pct = round((today["chg"] or 0) / prev * 100, 2) if prev else 0
+    stale = bool(today.get("stale", False))
+    pct = None if stale else (round((today["chg"] or 0) / prev * 100, 2) if prev else 0)
     pe, dy, pb = v.get(code, (None, None, None))
     roe = round(pb / pe * 100, 1) if pe and pe > 0 and pb else None  # ROE ≈ 淨值比 ÷ 本益比
-    return dict(c=code, n=h["n"], m=h["m"], close=today["close"], pct=pct, vol=vo[-1],
+    return dict(c=code, n=h["n"], m=h["m"], close=today["close"], pct=pct,
+                vol=0 if stale else vo[-1], stale=stale, price_date=today.get("date", d[-1][0]),
                 pe=pe, dy=dy, pb=pb, ma5=ma(5), ma20=ma(20), ma60=ma(60), vr=vr,
                 rsi=rsi(cl), brk=bool(hi and cl[-1] > hi), spark=cl[-30:], roe=roe, **ind(cl), **(ex or {}))
 
@@ -457,10 +459,11 @@ def main():
         if not h["d"] or h["d"][-1][0] < cutoff:
             continue  # 已下市或久未更新
         if c in rows:
-            t = rows[c]
-        else:  # 今天沒抓到（例如櫃買中心連線失敗）：沿用最後一筆
-            last = h["d"][-1]; prev = h["d"][-2][1] if len(h["d"]) > 1 else last[1]
-            t = dict(close=last[1], chg=round(last[1] - prev, 2))
+            t = dict(rows[c])
+            t["stale"] = t.get("date") != date
+        else:  # 今日未取得行情：保留最後收盤價，但明確標記為延遲資料
+            last = h["d"][-1]
+            t = dict(close=last[1], chg=None, date=last[0], vol=0, stale=True)
         stocks.append(build(c, h, t, val, extra(c)))
     OUT.write_text(json.dumps({"updated": date, "stocks": stocks},
                               ensure_ascii=False, separators=(",", ":")), "utf-8")
