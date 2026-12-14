@@ -20,6 +20,8 @@ FLAGS = {"f_brk": "brk", "f_mx": "mx", "f_mz": "mz", "f_kx": "kx", "f_evx": "evx
 
 def match(f, s):
     """和網頁 filt() 的判斷一致"""
+    if s.get("stale"):
+        return False
     if f.get("f_etf", 1) in (1, "1", True) and str(s["c"]).startswith("00"):
         return False
     if f.get("f_m") and s["m"] != f["f_m"]:
@@ -56,7 +58,7 @@ def fmt(s):
 
 
 def build_report(stocks, date, hits):
-    st = [s for s in stocks if not s["c"].startswith("00")]
+    st = [s for s in stocks if not s.get("stale") and s.get("pct") is not None and not s["c"].startswith("00")]
     up = sum(1 for s in st if s["pct"] > 0)
     dn = sum(1 for s in st if s["pct"] < 0)
     liquid = [s for s in st if s["vol"] >= 1_000_000]
