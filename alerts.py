@@ -19,7 +19,9 @@ FLAGS = {"f_brk": "brk", "f_mx": "mx", "f_mz": "mz", "f_kx": "kx", "f_evx": "evx
 
 
 def match(f, s):
-    """和網頁 filt() 的判斷一致"""
+    """和網頁 filt() 的判斷一致；延遲行情不觸發通知"""
+    if s.get("stale"):
+        return False
     if f.get("f_etf", 1) in (1, "1", True) and str(s["c"]).startswith("00"):
         return False
     if f.get("f_m") and s["m"] != f["f_m"]:
@@ -56,7 +58,8 @@ def fmt(s):
 
 
 def build_report(stocks, date, hits):
-    st = [s for s in stocks if not s["c"].startswith("00")]
+    stale_count = sum(1 for s in stocks if s.get("stale"))
+    st = [s for s in stocks if not s.get("stale") and not s["c"].startswith("00")]
     up = sum(1 for s in st if s["pct"] > 0)
     dn = sum(1 for s in st if s["pct"] < 0)
     liquid = [s for s in st if s["vol"] >= 1_000_000]
@@ -67,7 +70,8 @@ def build_report(stocks, date, hits):
             g[0] += 1
             g[1] += s["pct"]
     secs = sorted(((k, v[1] / v[0]) for k, v in sec.items() if v[0] >= 3), key=lambda x: x[1], reverse=True)
-    S = [("市場概況", [f"資料日期 {date}　個股 {len(st)} 檔：上漲 {up}、下跌 {dn}、平盤 {len(st) - up - dn}"]),
+    S = [("市場概況", [f"資料日期 {date}　有效個股 {len(st)} 檔：上漲 {up}、下跌 {dn}、平盤 {len(st) - up - dn}",
+                         f"另有 {stale_count} 檔行情延遲，已排除於漲跌統計與通知之外"]),
          ("漲幅前 5（成交量 ≥ 1000 張）", [fmt(s) for s in sorted(liquid, key=lambda s: s["pct"], reverse=True)[:5]]),
          ("跌幅前 5（成交量 ≥ 1000 張）", [fmt(s) for s in sorted(liquid, key=lambda s: s["pct"])[:5]]),
          ("成交值前 5", [fmt(s) for s in sorted(st, key=lambda s: s["close"] * s["vol"], reverse=True)[:5]])]

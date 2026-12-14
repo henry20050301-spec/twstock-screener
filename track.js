@@ -17,6 +17,7 @@ const has = x => x !== undefined && x !== null;
 
 /* 與 alerts.py 的 match() 相同的判斷 */
 function match(f, s) {
+  if (s.stale) return false;
   if ([1, "1", true, undefined].includes(f.f_etf) && String(s.c).startsWith("00")) return false;
   if (f.f_m && s.m !== f.f_m) return false;
   if (f.f_ind && s.ind !== f.f_ind) return false;
@@ -51,7 +52,7 @@ const signals = rd("data/signals.json", []);
 
 /* A. 記錄今天的快照 */
 if (!signals.some(x => x.date === date)) {
-  const liquid = ALL.filter(s => !/^00/.test(s.c) && s.vol >= 1e6);
+  const liquid = ALL.filter(s => !s.stale && !/^00/.test(s.c) && s.vol >= 1e6);
   const scored = liquid.map(s => [s, judge(s, ALL).score]).filter(x => x[1] != null).sort((a, b) => b[1] - a[1]);
   const groups = { "評分前 20 名": scored.slice(0, 20).map(x => x[0].c), "評分後 20 名": scored.slice(-20).map(x => x[0].c) };
   (cfg.rules || []).forEach(r => { groups["規則：" + (r.name || "未命名")] = ALL.filter(s => match(r.f || {}, s)).slice(0, 50).map(s => s.c) });
@@ -63,8 +64,7 @@ fs.writeFileSync("data/signals.json", JSON.stringify(signals));
 
 /* B. 計算後續報酬 */
 const idxC = {}, idx = c => idxC[c] || (idxC[c] = new Map(hist[c].d.map((x, i) => [x[0], i])));
-const clip = r => Math.max(-0.5, Math.min(1, r));
-const fwd = (c, dt, h) => { if (!hist[c]) return null; const i = idx(c).get(dt); if (i == null) return null; const d = hist[c].d; if (i + h >= d.length) return null; return clip(d[i + h][1] / d[i][1] - 1) };
+const fwd = (c, dt, h) => { if (!hist[c]) return null; const i = idx(c).get(dt); if (i == null) return null; const d = hist[c].d; if (i + h >= d.length) return null; return d[i + h][1] / d[i][1] - 1 };
 const HS = [5, 10, 20], out = {}, names = [...new Set(signals.flatMap(s => Object.keys(s.groups)))];
 const mkt = {};
 for (const sn of signals) for (const h of HS) {

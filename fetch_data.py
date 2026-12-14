@@ -379,11 +379,14 @@ def build(code, h, today, v, ex=None):
     if len(vo) >= 6 and sum(vo[-6:-1]) > 0:
         vr = round(vo[-1] / (sum(vo[-6:-1]) / 5), 2)
     hi = max(cl[-21:-1]) if len(cl) >= 21 else None
-    prev = today["close"] - (today["chg"] or 0)
-    pct = round((today["chg"] or 0) / prev * 100, 2) if prev else 0
+    stale = bool(today.get("stale", False))
+    prev = today["close"] - (today["chg"] or 0) if today.get("chg") is not None else None
+    pct = round((today["chg"] or 0) / prev * 100, 2) if not stale and prev else (0 if not stale else None)
     pe, dy, pb = v.get(code, (None, None, None))
     roe = round(pb / pe * 100, 1) if pe and pe > 0 and pb else None  # ROE ≈ 淨值比 ÷ 本益比
-    return dict(c=code, n=h["n"], m=h["m"], close=today["close"], pct=pct, vol=vo[-1],
+    return dict(c=code, n=h["n"], m=h["m"], close=today["close"], pct=pct,
+                price_date=today.get("date", d[-1][0]), stale=stale,
+                vol=0 if stale else today.get("vol", vo[-1]),
                 pe=pe, dy=dy, pb=pb, ma5=ma(5), ma20=ma(20), ma60=ma(60), vr=vr,
                 rsi=rsi(cl), brk=bool(hi and cl[-1] > hi), spark=cl[-30:], roe=roe, **ind(cl), **(ex or {}))
 
@@ -395,7 +398,9 @@ def write_status(stocks, date, hist, inst):
     n = len(stocks)
     days = [len(h["d"]) for h in hist.values() if h["d"]]
     ilast = max((h[-1][0] for h in inst.values() if h), default="") if isinstance(inst, dict) else ""
+    stale = sum(1 for s in stocks if s.get("stale"))
     st = dict(updated=date, run_utc=dt.datetime.utcnow().isoformat(timespec="seconds"), stocks=n,
+              fresh_stocks=n - stale, stale_stocks=stale,
               markets={m: sum(1 for s in stocks if s["m"] == m) for m in ("上市", "上櫃")},
               coverage=[dict(k=k, label=lb, n=sum(1 for s in stocks if s.get(k) is not None)) for k, lb in keys],
               events=sum(1 for s in stocks if s.get("ev")), history=dict(ge20=sum(d >= 20 for d in days), ge60=sum(d >= 60 for d in days),
@@ -456,11 +461,11 @@ def main():
     for c, h in hist.items():
         if not h["d"] or h["d"][-1][0] < cutoff:
             continue  # 已下市或久未更新
-        if c in rows:
-            t = rows[c]
-        else:  # 今天沒抓到（例如櫃買中心連線失敗）：沿用最後一筆
-            last = h["d"][-1]; prev = h["d"][-2][1] if len(h["d"]) > 1 else last[1]
-            t = dict(close=last[1], chg=round(last[1] - prev, 2))
+        if c in rows and rows[c]["date"] == date:
+            t = dict(rows[c], stale=False)
+        else:  # 行情缺漏或日期落後：保留最後收盤價，但標記延遲，不計算當日漲跌
+            last = h["d"][-1]
+            t = dict(close=last[1], chg=None, vol=0, date=last[0], stale=True)
         stocks.append(build(c, h, t, val, extra(c)))
     OUT.write_text(json.dumps({"updated": date, "stocks": stocks},
                               ensure_ascii=False, separators=(",", ":")), "utf-8")

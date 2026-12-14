@@ -39,7 +39,7 @@
   const CACHE = new WeakMap();
   function peers(ALL) {
     let c = CACHE.get(ALL); if (c) return c;
-    const base = ALL.filter(s => !/^00/.test(s.c)), by = {};
+    const base = ALL.filter(s => !s.stale && !/^00/.test(s.c)), by = {};
     c = { mkt: {}, ind: {} };
     MET.forEach(m => c.mkt[m.k] = base.map(m.g).filter(num).sort((a, b) => a - b));
     base.forEach(s => { if (s.ind) (by[s.ind] = by[s.ind] || []).push(s) });
