@@ -3,7 +3,9 @@
   2. 符合你設定條件的股票 → Telegram 通知
   3. 摘要 + 符合條件清單 → Email
 沒有設定密鑰時只會產生 report.md。同一個資料日期只會發送一次（記錄在 data/last_alert.txt）。
-用法：python alerts.py [--force]
+用法：python alerts.py [--force] [--no-notify]
+--no-notify：只產生 report.md，不發通知、不記錄已通知日期
+（給 13:35 提早更新用：當時三大法人還是前一交易日的，完整通知等晚上版）
 """
 import html, json, os, smtplib, ssl, sys
 from email.mime.multipart import MIMEMultipart
@@ -57,7 +59,7 @@ def fmt(s):
     return f"{s['c']} {s['n']}　{s['close']:.2f}（{s['pct']:+.2f}%）"
 
 
-def build_report(stocks, date, hits):
+def build_report(stocks, date, hits, note=None):
     stale_count = sum(1 for s in stocks if s.get("stale"))
     st = [s for s in stocks if not s.get("stale") and not s["c"].startswith("00")]
     up = sum(1 for s in st if s["pct"] > 0)
@@ -84,6 +86,8 @@ def build_report(stocks, date, hits):
     for name, lst in hits:
         S.append((f"🔔 {name}：符合 {len(lst)} 檔", [fmt(s) for s in lst[:15]] + ([f"…另有 {len(lst) - 15} 檔"] if len(lst) > 15 else [])))
     md = "\n\n".join(f"## {t}\n" + "\n".join(f"- {x}" for x in (ls or ["（無）"])) for t, ls in S)
+    if note:
+        md = f"> {note}\n\n" + md
     body = "".join(f"<h3 style='margin:16px 0 6px'>{html.escape(t)}</h3><ul style='margin:0;padding-left:20px'>"
                    + "".join(f"<li>{html.escape(x)}</li>" for x in (ls or ["（無）"])) + "</ul>" for t, ls in S)
     page = f"<div style='font-family:sans-serif;max-width:640px'><h2>台股盤後摘要 {date}</h2>{body}" \
@@ -127,8 +131,13 @@ def main():
     if isinstance(cfg, list):
         cfg = {"rules": cfg}
     hits = [(r.get("name", "未命名"), [s for s in stocks if match(r.get("f", {}), s)]) for r in cfg.get("rules", [])]
-    md, page = build_report(stocks, date, hits)
+    no_notify = "--no-notify" in sys.argv
+    note = "提早更新版：收盤價已更新，三大法人仍為前一交易日資料，完整版於晚間更新。" if no_notify else None
+    md, page = build_report(stocks, date, hits, note=note)
     (D / "report.md").write_text(md, "utf-8")
+    if no_notify:
+        print("已產生 report.md（提早更新版，未發通知）")
+        return
     mark = D / "last_alert.txt"
     if "--force" not in sys.argv and mark.exists() and mark.read_text().strip() == date:
         print("這個資料日期已經通知過，略過發送")
