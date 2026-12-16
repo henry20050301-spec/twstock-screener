@@ -73,4 +73,8 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add data
-          git diff --cached --quiet || (git commit -m "update $(date -u +%F)${{ steps.mode.outputs.early == 'true' && ' (early)' || '' }}" && git pull --rebase && git push)
+          # 先把 commit 基底移到最新 main，避免與另一次執行同時改 data 造成 rebase 衝突
+          git fetch origin main
+          git reset --soft origin/main
+          git add data
+          git diff --cached --quiet || (git commit -m "update $(date -u +%F)${{ steps.mode.outputs.early == 'true' && ' (early)' || '' }}" && git push)
