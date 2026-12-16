@@ -57,6 +57,7 @@ def main():
     day = taipei_today()
     deadline = time.monotonic() + args.timeout_min * 60
     attempt = 0
+    twse_since = None   # 上市資料首次出現的時間
     while True:
         attempt += 1
         twse = check(twse_ready, day)
@@ -64,8 +65,15 @@ def main():
         now = dt.datetime.now(dt.timezone(dt.timedelta(hours=8)))
         print(f"[{now:%H:%M:%S}] 第 {attempt} 次檢查 {day}："
               f"上市={'有' if twse else '尚無'} 上櫃={'有' if tpex else '尚無'}", flush=True)
+        if twse and twse_since is None:
+            twse_since = time.monotonic()
         if twse and tpex:
             print("上市與上櫃的今日收盤價都公布了，開始更新。")
+            return 0
+        # 櫃買中心端點偶爾不穩（實測 2026-12-16 回 525 非 JSON，害輪詢跑滿 90 分鐘）：
+        # 上市已公布滿 20 分鐘上櫃還沒好，就先更新，上櫃標記為延遲、晚間完整版再補。
+        if twse and time.monotonic() - twse_since >= 20 * 60:
+            print("上市已公布滿 20 分鐘、上櫃仍未公布，先更新（上櫃會標記為延遲）。")
             return 0
         if time.monotonic() >= deadline:
             if twse:
