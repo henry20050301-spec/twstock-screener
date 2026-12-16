@@ -1,9 +1,16 @@
 name: daily-update
 on:
   schedule:
-    - cron: "30 10 * * 1-5"   # 台北 18:30（收盤後，官方資料通常已更新）
-    - cron: "30 13 * * 1-5"   # 台北 21:30（補抓；同一資料日期通知只會發一次）
+    - cron: "35 5 * * 1-5"    # 台北 13:35 提早版：輪詢等官方收盤價公布就更新（不發通知）
+    - cron: "30 10 * * 1-5"   # 台北 18:30 完整版（含三大法人，發通知）
+    - cron: "30 13 * * 1-5"   # 台北 21:30 補抓（同一資料日期通知只會發一次）
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "early=提早版（輪詢收盤價、不發通知）；full=完整版"
+        type: choice
+        options: [full, early]
+        default: full
 permissions:
   contents: write
 concurrency:
@@ -12,15 +19,42 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 150   # 提早版輪詢最長約 90 分鐘，加上抓資料的時間
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Determine mode
+        id: mode
+        run: |
+          if [ "${{ github.event.schedule }}" = "35 5 * * 1-5" ] || [ "${{ inputs.mode }}" = "early" ]; then
+            echo "early=true" >> "$GITHUB_OUTPUT"
+            echo "本次為提早版"
+          else
+            echo "early=false" >> "$GITHUB_OUTPUT"
+            echo "本次為完整版"
+          fi
       - run: pip install requests yfinance pandas
-      - run: python fetch_data.py   # 找不到 history.json 時會自動回補歷史
-      - name: Alerts and daily report
+      - name: Wait for today's closing prices (early only)
+        id: wait
+        if: steps.mode.outputs.early == 'true'
+        run: |
+          if python wait_today.py --timeout-min 90 --interval-sec 180; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "今日官方資料尚未公布，略過本次提早更新"
+          fi
+      - name: Fetch data
+        if: steps.mode.outputs.early == 'false' || steps.wait.outputs.ready == 'true'
+        run: python fetch_data.py   # 找不到 history.json 時會自動回補歷史
+      - name: Daily report (early, no notification)
+        if: steps.mode.outputs.early == 'true' && steps.wait.outputs.ready == 'true'
+        continue-on-error: true
+        run: python alerts.py --no-notify
+      - name: Alerts and daily report (full)
+        if: steps.mode.outputs.early == 'false'
         continue-on-error: true     # 通知失敗不影響資料更新
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
@@ -29,12 +63,14 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           MAIL_TO: ${{ secrets.MAIL_TO }}
         run: python alerts.py
-      - name: Signal tracking
-        continue-on-error: true     # 追蹤失敗不影響資料更新
+      - name: Signal tracking (full only)
+        if: steps.mode.outputs.early == 'false'
+        continue-on-error: true     # 追蹤失敗不影響資料更新；提早版不記快照，避免用到前一日法人資料
         run: node track.js
       - name: Commit data
+        if: steps.mode.outputs.early == 'false' || steps.wait.outputs.ready == 'true'
         run: |
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add data
-          git diff --cached --quiet || (git commit -m "update $(date -u +%F)" && git pull --rebase && git push)
+          git diff --cached --quiet || (git commit -m "update $(date -u +%F)${{ steps.mode.outputs.early == 'true' && ' (early)' || '' }}" && git pull --rebase && git push)
