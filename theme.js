@@ -5,7 +5,7 @@
   function apply(v) {
     t = v; root.setAttribute("data-theme", v);
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute("content", v === "dark" ? "#171b28" : "#e9e9eb");
+    if (m) m.setAttribute("content", v === "dark" ? "#171b28" : "#f4f5f3");
     var b = document.querySelector(".tgl");
     if (b) { b.textContent = v === "dark" ? "☀" : "☾"; b.setAttribute("aria-label", v === "dark" ? "切換成淺色模式" : "切換成深色模式"); b.title = b.getAttribute("aria-label"); }
   }
