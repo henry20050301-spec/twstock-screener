@@ -1,7 +1,7 @@
 /* Service Worker：讓網站可離線開啟最近一次的資料，並加快載入。
    頁面與程式：優先連網，沒網路才用快取；data/ 資料亦優先連網，沒網路才用快取。 */
-const V = "v3", SHELL = "shell-" + V, DATA = "data-" + V;
-const FILES = ["./", "index.html", "analysis.html", "portfolio.html", "track.html", "status.html", "base.css", "judge.js", "adj.js", "pwa.js", "theme.css", "theme.js",
+const V = "v4", SHELL = "shell-" + V, DATA = "data-" + V;
+const FILES = ["./", "index.html", "analysis.html", "portfolio.html", "track.html", "status.html", "base.css", "judge.js", "adj.js", "tech.js", "pwa.js", "theme.css", "theme.js",
   "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

@@ -227,6 +227,7 @@ th:first-child,td:first-child{min-width:96px}th:nth-child(2),td:nth-child(2){lef
 <div class="foot">資料來源：臺灣證券交易所、櫃買中心公開資料。僅供研究參考，不構成投資建議。</div>
 <script src="adj.js"></script>
 <script src="judge.js"></script>
+<script src="tech.js"></script>
 <script>
 const COLS=[["c","代號"],["n","名稱"],["_jr","綜合排名"],["_js","綜合評分"],["_jt","綜合判斷"],["close","收盤"],["pct","漲跌%"],["vol","成交量(張)"],["vr","量比"],
 ["ma20","20MA"],["ma60","60MA"],["rsi","RSI"],["pe","本益比"],["dy","殖利率%"],["pb","淨值比"],["fb","外資(張)"],["fs","外資連買"],["ts","投信連買"],["rv","營收YoY%"],["eps","EPS"],["osc","MACD柱"],["k","K"],["bp","布林%B"],["roe","ROE%"],["gm","毛利率%"],["om","營益率%"],["spark","30日"]];
@@ -440,6 +441,10 @@ function draw(){
   else{const Ys=v=>VB-v/100*(VB-VT);[20,80].forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${Ys(v)}" y2="${Ys(v)}" stroke="var(--mu)" stroke-dasharray="3" opacity=".5"/><text x="${L-6}" y="${Ys(v)+4}" text-anchor="end" font-size="11" fill="var(--mu)">${v}</text>`);
     g+=line(kk,Ys,"#f59e0b")+line(dk,Ys,"#60a5fa")}
   if(BOLL)g+=line(bu,Y,"#94a3b8",1)+line(bl,Y,"#94a3b8",1);
+  if(window.techSignals){try{const T=techSignals(full);
+    [[T.support,"支撐","var(--dn)"],[T.resistance,"壓力","var(--up)"]].forEach(([lv,lab,col])=>{
+      if(lv&&lv.lv>lo&&lv.lv<hi)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(lv.lv)}" y2="${Y(lv.lv)}" stroke="${col}" stroke-dasharray="6 4" opacity=".65"/><text x="${W-R-2}" y="${Y(lv.lv)-4}" text-anchor="end" font-size="11" fill="${col}">${lab} ${lv.lv.toFixed(2)}（觸及${lv.t}次）</text>`});
+  }catch(e){}}
   M.forEach(([n,col,a])=>g+=line(a,Y,col));
   g+=`<polyline points="${p.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--tx)" stroke-width="1.8"/>`;
   [0,Math.floor((N-1)/2),N-1].forEach((i,k)=>g+=`<text x="${X(i)}" y="${VB+16}" text-anchor="${k==0?"start":k==2?"end":"middle"}" font-size="11" fill="var(--mu)">${D[i][0]}</text>`);
@@ -460,7 +465,7 @@ async function detail(s){
     ["MACD柱",f(s.osc)],["布林%B",f(s.bp)],["布林帶寬",s.bw==null?"–":f(s.bw,1)+"%"],["外資今日（張）",n0(s.fb)],["外資近5日（張）",n0(s.f5)],["外資／投信連買",s.fs==null?"–":`${s.fs} / ${s.ts} 天`],
     ["產業別",s.ind||"–"],["ROE（估算）",s.roe==null?"–":f(s.roe,1)+"%"],["毛利率",s.gm==null?"–":f(s.gm,1)+"%"],["營業利益率",s.om==null?"–":f(s.om,1)+"%"],
     ["連續配息（年）",s.dyrs==null?"–":s.dyrs],["連續EPS成長（年）",s.epsg==null?"–":s.epsg],["事件標籤",(s.ev&&s.ev.length)?s.ev.join("、"):"無"]];
-  $("dt").innerHTML=(window.renderJudge?renderJudge(s,DATA):"")+`<div class="dgrid">${it.map(([k,v])=>`<div class="dcell"><span>${k}</span><b>${v}</b></div>`).join("")}</div><div id="inst"></div>`;
+  $("dt").innerHTML=(window.renderJudge?renderJudge(s,DATA):"")+(window.renderTech&&CUR?renderTech(CUR):"")+`<div class="dgrid">${it.map(([k,v])=>`<div class="dcell"><span>${k}</span><b>${v}</b></div>`).join("")}</div><div id="inst"></div>`;
   const inst=await getInst();if(CURC!==s.c)return;const h=(inst[s.c]||[]).slice(-20);
   if(h.length<2){$("inst").innerHTML='<div class="meta" style="margin-top:12px">三大法人買賣超：此股票沒有資料（法人資料目前僅含上市股票）</div>';return}
   const W=860,bw=Math.max(W/h.length*.6,3);
